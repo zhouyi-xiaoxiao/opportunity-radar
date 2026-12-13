@@ -1,0 +1,7 @@
+# opportunity-radar
+
+Purpose: scan configured public RSS, Atom, JSON-feed, or HTML link-list sources and rank opportunities.
+Runtime: Python 3.9+ standard library only.
+Entry point: opportunity-radar scan --config examples/sources.example.json --profile examples/profile.example.json.
+Core modules: models, parsers, scoring, storage, renderer, cli.
+Safety: examples use synthetic example.org URLs. Store local databases outside version control.

@@ -1,0 +1,1 @@
+{"sources":[{"id":"sample-rss","name":"Synthetic RSS examples","url":"https://example.org/opportunities.xml","format":"rss","enabled":true},{"id":"sample-json","name":"Synthetic JSON examples","url":"https://example.org/opportunities.json","format":"json","enabled":true}]}
