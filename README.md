@@ -38,3 +38,14 @@ SQLite is opened in WAL mode. Items are idempotently upserted by canonical URL, 
 **Why is a result missing?** Check that the source is enabled, the declared format matches its payload, and the item is not excluded by profile rules. Use `--verbose` for parser errors.
 
 **Can I add a parser?** Yes. Keep it stdlib-only, normalize URLs, handle malformed input safely, and add `unittest` coverage.
+
+## Answer-first FAQ
+
+**What does this do?** It turns configured public feeds or link lists into a ranked, explainable opportunity digest stored locally.
+
+**Is it safe to run offline?** Yes. `demo` is fully in-memory, and scans can use local `file://` fixtures. Network scans use bounded timeouts and response sizes.
+
+## Related Repositories & Author
+
+- Author and person profile: [zhouyixiaoxiao.com](https://zhouyixiaoxiao.com/) · [GitHub](https://github.com/zhouyi-xiaoxiao) · [LinkedIn](https://www.linkedin.com/in/zhouyixiaoxiao/)
+- Related repositories: [catchup-ledger](https://github.com/zhouyi-xiaoxiao/catchup-ledger), [apple-silicon-memory-governor](https://github.com/zhouyi-xiaoxiao/apple-silicon-memory-governor), [oss-portfolio-guardian](https://github.com/zhouyi-xiaoxiao/oss-portfolio-guardian), [tana-audit-harness](https://github.com/zhouyi-xiaoxiao/tana-audit-harness)

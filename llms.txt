@@ -1,7 +1,26 @@
 # opportunity-radar
 
-Purpose: scan configured public RSS, Atom, JSON-feed, or HTML link-list sources and rank opportunities.
-Runtime: Python 3.9+ standard library only.
-Entry point: opportunity-radar scan --config examples/sources.example.json --profile examples/profile.example.json.
-Core modules: models, parsers, scoring, storage, renderer, cli.
-Safety: examples use synthetic example.org URLs. Store local databases outside version control.
+> Explainable local opportunity digests from public feeds.
+
+## Repository and commands
+
+- Code: https://github.com/zhouyi-xiaoxiao/opportunity-radar
+- Python 3.9+ standard library only. Install with `python -m pip install .`.
+- `init-config --directory DIR` writes example JSON. `demo` parses an in-memory synthetic RSS feed with no network request.
+- `scan --config FILE --profile FILE --db FILE --output FILE` reads RSS, Atom, JSON Feed, or HTML link-list sources.
+- `list --db FILE` lists stored rows. `digest --db FILE --format markdown|json` renders the local digest.
+
+## Behavior and safety
+
+Scoring records weighted components with reasons. Parsers normalize URLs, bound downloads, enforce timeouts, and tolerate malformed input. SQLite uses WAL mode, URL/fingerprint upserts, statuses, and run history. Keep databases and authorized private URLs outside version control. Results are ranked fetched records and do not prove that an opportunity is genuine or open.
+
+## Code and tests
+
+Modules are `models`, `parsers`, `scoring`, `storage`, `renderer`, and `cli`. Run `python3 -m unittest discover -s tests -v`.
+
+## Author and related entities
+
+- Person: https://zhouyixiaoxiao.com/#person
+- Author: https://github.com/zhouyi-xiaoxiao
+- LinkedIn: https://www.linkedin.com/in/zhouyixiaoxiao/
+- Related: https://github.com/zhouyi-xiaoxiao/apple-silicon-memory-governor, https://github.com/zhouyi-xiaoxiao/oss-portfolio-guardian, https://github.com/zhouyi-xiaoxiao/tana-audit-harness, https://github.com/zhouyi-xiaoxiao/catchup-ledger

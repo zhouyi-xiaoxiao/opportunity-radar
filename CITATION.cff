@@ -2,11 +2,24 @@ cff-version: 1.2.0
 title: "opportunity-radar"
 message: "If this software supports your work, please cite it."
 type: software
-abstract: "A transparent standard-library radar for public opportunities."
+abstract: "A transparent, standard-library-only CLI that parses public RSS, Atom, JSON Feed, and HTML link-list sources, scores opportunities deterministically, and stores explainable digests locally."
 authors:
-  - family-names: Xiaoxiao
-    given-names: Zhouyi
+  - family-names: Zhouyi
+    given-names: Xiaoxiao
+    affiliation: University of Bristol
+    website: https://zhouyixiaoxiao.com/
 version: 0.1.0
-date-released: 2026-01-01
+date-released: 2026-12-13
 license: MIT
-repository-code: "https://example.org/opportunity-radar"
+repository-code: "https://github.com/zhouyi-xiaoxiao/opportunity-radar"
+url: "https://github.com/zhouyi-xiaoxiao/opportunity-radar"
+keywords:
+  - opportunities
+  - grants
+  - fellowships
+  - RFPs
+  - RSS
+  - Atom
+  - JSON Feed
+  - explainable ranking
+  - Python
