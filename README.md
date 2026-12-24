@@ -19,7 +19,62 @@ opportunity-radar digest --db radar.sqlite --format json
 
 `init-config` writes a source list and a neutral researcher profile to `examples/`. It leaves files you have edited alone unless you add `--force`. `demo` uses built-in data and makes no network request. `scan` requests each source once.
 
-<!-- example -->
+### Example output
+
+From a run on 2026-12-24 with the default files. Each source prints one line:
+
+```text
+ok    ukri-opportunities: 20 entries, 20 kept, 20 new, 1.3s
+ok    nsf-upcoming-due-dates: 7 entries, 7 kept, 7 new, 0.3s
+ok    nsf-funding: 15 entries, 15 kept, 15 new, 0.3s
+ok    msca: 10 entries, 8 kept, 8 new, 0.4s
+ok    terra-viva-grants: 10 entries, 10 kept, 10 new, 2.2s
+ok    opportunity-desk: 10 entries, 8 kept, 8 new, 4.0s
+ok    opportunities-for-africans: 10 entries, 9 kept, 9 new, 0.6s
+ok    codabench: 20 entries, 8 kept, 8 new, 0.8s
+ok    wikicfp-ai: 20 entries, 3 kept, 3 new, 0.2s
+ok    confs-tech-data: 29 entries, 5 kept, 5 new, 0.3s
+ok    confs-tech-general: 18 entries, 1 kept, 1 new, 0.4s
+ok    confs-tech-python: 3 entries, 2 kept, 0 new, 0.7s
+```
+
+`digest.md` had 94 entries. Its header and three of them, unedited:
+
+````markdown
+# Opportunity digest
+
+Generated: 2026-12-24T02:23:10+00:00
+
+Sources read: 12 of 12
+
+## Ranked opportunities
+
+### 1. Tribal Colleges and Universities Program (TCUP) — 11.65
+
+- URL: https://www.nsf.gov/funding/opportunities/tcup-tribal-colleges-universities-program/nsf21-595
+- Source: nsf-upcoming-due-dates
+- Deadline: 2027-01-11 (read from "Full Proposal Deadline Date: January 11, 2027 Small Grants for Research (SG...")
+- Why: keyword 'grant*' (3); keyword 'research*' (3); domain bonus (2); deadline in 18 day(s) (3.65)
+
+Full Proposal Deadline Date: January 11, 2027 Small Grants for Research (SGR) Program Guidelines: NSF 21-595 The Tribal Colleges and Universities Program (TCUP) provides awards to federally recognized1 Tribal Colleges and Universities, Alaska Native-serving institutions, and Native Hawaiian-serving ...
+
+### 13. Commercialising Knowledge Assets Fund (CKAF) spring 2027 — 8
+
+- URL: https://www.ukri.org/opportunity/commercialising-knowledge-assets-fund-ckaf-spring-2027
+- Source: ukri-opportunities
+- Why: keyword 'grant*' (3); keyword 'research*' (3); domain bonus (2)
+
+UK registered government research organisations can apply for grants from £50,000 up to £250,000 to move viable public sector knowledge assets towards commercial readiness. This funding is provided by the Government Office for Technology Transfer (GOTT). Innovate UK
+
+### 34. CityAI by CityJS Conference — 5.09
+
+- URL: https://london.cityaiconf.org/
+- Source: confs-tech-python
+- Deadline: 2026-12-31
+- Why: deadline in 7 day(s) (5.09)
+
+Event: 2027-04-21 to 2027-04-23; London, U.K.
+````
 
 ## Default sources
 
