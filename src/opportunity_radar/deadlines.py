@@ -103,13 +103,20 @@ _DOUBT_BEFORE = re.compile(
 _DOUBT_ANYWHERE = re.compile(
     r"\b(?:dates?|deadlines?)\b(?!\s+extension)[^.;!?\n\d]{0,40}?\b(?!possibl|probabl)(?:" + _UNSETTLED + r"|" + _NOT_FINAL + r")\b", re.I)
 # No list of doubtful words is complete. So a short remark that closes the sentence
-# after a date ("..., awaiting sign-off.") must contain something known to be harmless.
+# after a date ("..., awaiting sign-off.") must start like something known to be harmless.
 _REMARK = re.compile(r"\s{0,3}(?:,|\(|\[|:|–|—|-)\s{0,3}([^.;!?()\[\]\n]{2,60})[)\]]?\s{0,3}(?:[.;!]|$)")
+_CLOCK = (r"(?:\d|a\.?m\b|p\.?m\b|(?:noon|midday|midnight|morning|evening|cob|eob|close\s+of\s+business|end\s+of\s+(?:the\s+)?day|gmt|utc|bst|cet|cest|est|edt|cst|pst|pdt|et|pt|ist|sast|cat|wat|eat|aoe"
+          r"|anywhere\s+on\s+earth|(?:mon|tues|wednes|thurs|fri|satur|sun)day|local\s+time|brussels|\w+\s+time)\b)")
 _HARMLESS = re.compile(
-    r"\d|\b(?:a\.?m|p\.?m|noon|midday|midnight|morning|evening|cob|eob|close\s+of\s+business|time|timezone|gmt|utc|bst|cet|cest|est|edt|cst|pst|pdt|et|pt|ist|sast|cat|wat|eat|aoe"
-    r"|anywhere\s+on\s+earth|(?:mon|tues|wednes|thurs|fri|satur|sun)day|annual(?:ly)?|yearly|every\s+year|sharp|firm|final|strict(?:ly)?|hard|extended|confirmed|new|updated"
-    r"|no|not|late|without|only|results?|notifications?|for|open|online|via|through|at|in|by|with|when|after|and|which|who|apply|applications?|submit|submissions?|proposals?|rolling|read\s+more)\b"
-    r"|\.\.\.|…", re.I)
+    r"(?:(?:and|the|all|at|by|before|until|in)\s+){0,3}(?:" + _CLOCK
+    + r"|(?:annual(?:ly)?|yearly|every\s+year|sharp|firm|final|strict(?:ly)?|hard|extended|confirmed|new|updated)\s*$"
+    r"|no\s+(?:exceptions?|later|late|further|(?:deadline\s+)?extensions?)\b|(?:not|nor)\s+(?:later|after|extendable|negotiable)\b"
+    r"|(?:late|results?|notifications?|applications?|submissions?|proposals?|apply|submit|open\s+to|online|via|through|rolling|read\s+more|except|deadline|closing\s+date|(?:round|stage|phase)\s+\w+\s+opens)\b"
+    r"|and\s+(?:the|you|we|all|an?)\s+\w+\s+\w+"
+    r"|for\s+(?!now\b)|(?:with|after|when)\s+(?:results?|notifications?|interviews?|awards?|decisions?|which)\b)"
+    r"|.*(?:\.\.\.|…)", re.I)
+# "No extensions are possible" settles the date; "possible" in it is not a doubt.
+_NO_EXTENSION = re.compile(r"\bno\s+(?:\w+\s+)?extensions?\b[^.;!?]*", re.I)
 _KIND = re.compile(
     r"\s{0,3}(?:is|was)\s+(?:the|our|a|an)\s+((?:[\w-]+\s+){0,3}?)(?:deadline|closing\s+date)\b", re.I)
 _KNOWN_KIND = re.compile(
@@ -193,11 +200,12 @@ def _limits(sentence: str):
 def _doubtful(sentence: str, item: _Date, marks) -> bool:
     """True when the wording around a deadline date denies it or hedges it."""
     after = _DATE.split(sentence[item.end:item.end+100], maxsplit=1)[0].split(";")[0]
+    after = _NO_EXTENSION.sub("", after)
     if _DOUBT_NEXT.match(after) or _DOUBT_AFTER.search(after): return True
     kind = _KIND.match(sentence, item.end)
     if kind and not _KNOWN_KIND.fullmatch(kind[1]): return True
     remark = _REMARK.match(sentence, kind.end() if kind else item.end)
-    if remark and not _HARMLESS.search(remark[1]): return True
+    if remark and not _HARMLESS.match(remark[1]): return True
     left = [m for m in marks if m[1] and m[0] <= item.start]
     if not left: return bool(_DOUBT.search(sentence[max(0, item.start-60):item.start]))
     end, _, kind, start = left[-1]
