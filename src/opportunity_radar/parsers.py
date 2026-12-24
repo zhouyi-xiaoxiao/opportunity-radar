@@ -81,13 +81,13 @@ def _root(data: bytes) -> Any:
     return ET.fromstring(data)
 
 def _link(value: str, base: str) -> str:
-    """Absolute http(s) address for an entry, or "" when it is not one."""
+    """Absolute http(s) address for an entry, or "" when it is not one. Without a base, relative links are kept."""
     value = str(value or "").strip()
     if not value: return ""
     try:
         url = urljoin(base, value); normalize_url(url); scheme = urlsplit(url).scheme.lower()
         allowed = ("http", "https", "file") if base.lower().startswith("file:") else ("http", "https")
-        return url if scheme in allowed else ""
+        return url if scheme in allowed or not (scheme or base) else ""
     except ValueError: return ""
 
 def _with_deadline(item: OpportunityItem, given: Any = None) -> OpportunityItem:

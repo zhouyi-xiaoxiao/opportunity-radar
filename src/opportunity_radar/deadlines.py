@@ -42,9 +42,12 @@ _DATE = re.compile(
     r"|(?P<m3>" + _MONTH + r")\s{1,3}(?P<y3>" + _YEAR + r")"
     r")", re.I)
 
+_ACTION = (r"apply|applying|applications?|nominate|nominations?|submit|submitted|submissions?|proposals?|abstracts?|papers?"
+           r"|expressions?\s+of\s+interest|entries|register")
+
 # Wording that ties a date to a deadline whatever the rest of the sentence says.
 _CUE = re.compile(
-    r"\b(?:deadlines?|last\s+(?:date|day)|due\s+(?:date|by|on|before)|(?:is|are|was|were)\s+due|target\s+date|closing\s+date"
+    r"\b(?:deadlines?|last\s+(?:date|day)|due\s+(?:date|by|on|before)|(?:is|are|was|were|" + _ACTION + r")\s+due(?!\s+to\b)|target\s+date|closing\s+date"
     r"|application\s+(?:period|window)|submission\s+(?:period|window))\b", re.I)
 
 # "by 1 May", "closes 1 May", "open until 1 May" count only when the words just
@@ -52,8 +55,6 @@ _CUE = re.compile(
 _LIMIT = re.compile(
     r"\b(?:(?P<by>by|before|until|till|no\s+later\s+than|on\s+or\s+before)"
     r"|(?:open|accepted|extended)\s+(?:until|till|through|to)|clos(?:es?|ed|ing)(?:\s+(?:on|at|by))?)(?=[\s:(])", re.I)
-_ACTION = (r"apply|applying|applications?|nominate|nominations?|submit|submitted|submissions?|proposals?|abstracts?|papers?"
-           r"|expressions?\s+of\s+interest|entries|register")
 _APPLYING = re.compile(r"\b(?:" + _ACTION + r")\b", re.I)
 _SUBJECT = re.compile(r"\b(?:" + _ACTION + r"|deadlines?|calls?|rounds?|competitions?|funding|grants?|scholarships?|fellowships?|awards?|prizes?|schemes?)\b", re.I)
 _DONE = re.compile(r"\b(?:published|reviewed|evaluated|funded|awarded|selected|notified|told|announced|presented|keep)\b", re.I)
@@ -79,6 +80,19 @@ _PERIOD = re.compile(
 _SEVERAL = re.compile(r"\bdeadlines\b", re.I)
 _ANOTHER = re.compile(r"\s{0,3}(?:for\b[^,.;()]{0,60}?)?\s{0,3}(?:\(|,?\s{0,3}\b(?:and|or)\b|[;,/]?\s{0,3}(?:stage|round|phase|cycle|step)\b)", re.I)
 _SENTENCE = re.compile(r"(?<=[a-z\d)\]][.!?])\s+(?=[A-Z])|[\r\n]+")
+# "The deadline is not / may be / is expected to be ...", "Deadline TBD, perhaps ..."
+_DOUBT = re.compile(
+    r"\b(?:not|never|may\s+be|might|could|perhaps|maybe|possibly|probably|likely|tentative(?:ly)?|provisional(?:ly)?|expected|estimated"
+    r"|anticipated|approx(?:imately)?|around|circa|unconfirmed|tb[acd]|to\s+be\s+(?:confirmed|announced|decided|determined))\b|n't\b", re.I)
+_DOUBT_AFTER = re.compile(
+    r"\s{0,3}[(\[,:–—-]{0,2}\s{0,3}(?:tb[acd]|to\s+be\s+(?:confirmed|announced|decided|determined)|provisional|tentative|estimated|expected"
+    r"|unconfirmed|subject\s+to\s+change|at\s+the\s+earliest)\b", re.I)
+_CONFIRM = re.compile(r"\b(?:TB[ACD]|to\s+be\s+(?:confirmed|announced|decided|determined))\b", re.I)
+_NO_DEADLINE = re.compile(r"\b(?:no|without|not\s+(?:a|the|yet))\s+(?:\w+\s+)?$", re.I)
+_NO_LIMIT = re.compile(r"\b(?:not\s+(?:\w+\s+){0,3}|(?:may|might|could|expected\s+to|likely\s+to)\s+)$", re.I)
+# "15 January 2027 deadline", but not "Posted 1 May 2027 Deadline: 1 June 2027"
+_DATE_FIRST = re.compile(
+    r"\s{0,3}(?:(?:application|submission|proposal|abstract|paper|nomination|entry|final|cfp)\s+){0,2}(?:deadline|closing\s+date)\b(?!\s{0,3}[:–—-])", re.I)
 _VARIES = re.compile(r"\b(?:mostly|usually|typically|varies|vary|each\s+year|every\s+year|expected\s+to)\b", re.I)
 
 
@@ -150,14 +164,26 @@ def _limits(sentence: str):
         if starts_sentence or (about and not _DONE.search(before[about.end():])): yield m
 
 
+def _doubtful(sentence: str, item: _Date, marks) -> bool:
+    """True when the wording around a deadline date denies it or hedges it."""
+    if _DOUBT_AFTER.match(sentence, item.end): return True
+    after = _DATE.split(sentence[item.end:item.end+80], maxsplit=1)[0].split(";")[0]
+    if _CONFIRM.search(after): return True
+    left = [m for m in marks if m[1] and m[0] <= item.start]
+    if not left: return False
+    end, _, kind, start = left[-1]
+    before = sentence[max(0, start-60):start]
+    return bool(_DOUBT.search(sentence[end:item.start]) or (_NO_LIMIT if kind == "limit" else _NO_DEADLINE).search(before))
+
+
 def _in_sentence(sentence: str) -> List[_Date]:
     """Dates in this sentence that its wording marks as a deadline."""
     dates = _dates(sentence)
     # "The deadline for the September 2027 intake is 1 February 2027"
     dates = [d for d in dates if not d.month_only] or dates
     if not dates: return []
-    marks = [(m.end(), True, "cue") for m in _CUE.finditer(sentence)] + [(m.end(), True, "limit") for m in _limits(sentence)]
-    marks += [(m.end(), False, "other") for m in _OTHER.finditer(sentence)]
+    marks = [(m.end(), True, "cue", m.start()) for m in _CUE.finditer(sentence)] + [(m.end(), True, "limit", m.start()) for m in _limits(sentence)]
+    marks += [(m.end(), False, "other", m.start()) for m in _OTHER.finditer(sentence)]
     marks.sort(key=lambda x: x[0])
     hits: List[_Date] = []
     previous_hit = False
@@ -185,8 +211,13 @@ def _in_sentence(sentence: str) -> List[_Date]:
             # "9 September 2026: deadline for submitting proposals"
             tail = sentence[item.end:item.end+40]
             if re.match(r"\s{0,3}(?:[:(–—-]|is|was)\s{0,3}(?:\w+\s+){0,3}(?:deadline|closing\s+date)\b", tail, re.I): is_deadline = True
+            first = None if left else _DATE_FIRST.match(sentence, item.end)
+            if first:
+                rest = sentence[first.end():dates[n+1].start] if n+1 < len(dates) else "."
+                is_deadline = bool(re.search(r"[.;,()]", rest))
         if is_deadline and not ranged and item.value is not None and _LEFT_DAY.search(sentence[max(0, item.start-8):item.start]):
             item = _Date(item.start, item.end, None)
+        if is_deadline and item.value is not None and _doubtful(sentence, item, marks): item = _Date(item.start, item.end, None)
         if is_deadline: hits.append(item)
         previous_hit = is_deadline
     if hits and _VARIES.search(sentence): return [_Date(h.start, h.end, None) for h in hits]

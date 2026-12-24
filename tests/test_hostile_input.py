@@ -68,6 +68,11 @@ class LinkTests(unittest.TestCase):
         for data, fmt, want in ((rss(ITEM.format("A", "/a", "")), "rss", "https://example.org/a"), (atom, "atom", "https://example.org/calls/b.html"), (b'[{"title":"A","url":"c"}]', "json", "https://example.org/calls/c")):
             self.assertEqual(parse_bytes(data, fmt, base=self.base)[0].url, want)
 
+    def test_direct_calls_without_a_base_keep_relative_links(self):
+        self.assertEqual(parsers.parse_rss(rss(ITEM.format("A", "/x", "")))[0].url, "/x")
+        self.assertEqual(parsers.parse_json_feed(b'[{"title":"A","url":"x"}]')[0].url, "x")
+        self.assertEqual(parsers.parse_rss(rss(ITEM.format("A", "javascript:x()", ""))), [])
+
     def test_relative_html_links(self):
         page = b'<a href="page.html">One</a><a HREF=two>Two</a><a href="../x?a=1&amp;b=2"><b>Three</b></a><a href="#top">Top</a><a href="mailto:a@example.org">Mail</a><a href="javascript:x()">JS</a><!-- <a href="/no">No</a> -->'
         self.assertEqual([(x.title, x.url) for x in parse_bytes(page, "html", base=self.base)],

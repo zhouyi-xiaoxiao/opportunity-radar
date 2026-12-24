@@ -13,7 +13,7 @@
 {"source": "opensource.googleblog.com", "split": "development", "expected": "none", "text": "Free and Open Source Software Developers' European Meeting (FOSDEM) 2027 (January 30–31, 2027) – Brussels, Belgium."},
 {"source": "opportunitydesk.org", "split": "development", "expected": "none", "text": "60 Master’s, PhD Scholarships and Fellowship Opportunities Currently Open – December 20, 2026."},
 {"source": "opportunitydesk.org", "split": "development", "expected": "none", "text": "100 Global Scholarships, Grants, Fellowships, Travel & More Closing Soon – December 3, 2026"},
-{"source": "marie-sklodowska-curie-actions.ec.europa.eu", "split": "development", "expected": "2026-09-09", "text": "9 September 2026: deadline for submitting proposals (TBC)"},
+{"source": "marie-sklodowska-curie-actions.ec.europa.eu", "split": "development", "expected": "uncertain", "text": "9 September 2026: deadline for submitting proposals (TBC)"},
 {"source": "marie-sklodowska-curie-actions.ec.europa.eu", "split": "development", "expected": "2027-04-13", "text": "The deadline to submit proposals is 13 April 2027 ."},
 {"source": "marie-sklodowska-curie-actions.ec.europa.eu", "split": "development", "expected": "none", "text": "9 April 2026: launch of the call for proposals (TBC)"},
 {"source": "marie-sklodowska-curie-actions.ec.europa.eu", "split": "development", "expected": "2024-09-11", "text": "The call opened on 23 April 2024 and closed on 11 September 2024 ."},

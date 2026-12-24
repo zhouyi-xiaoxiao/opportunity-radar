@@ -1,10 +1,11 @@
-"""Score the deadline reader against hand-labelled sentences.
+"""Score the deadline reader against labelled sentences.
 
 Run from the repository root:  python tests/evaluate_deadlines.py [--errors]
 
 Each row of tests/data/deadline_sentences.json is one sentence copied from a
-public feed, with the answer a person gave before the reader was run on it:
-an ISO date, "uncertain", or "none".
+public feed. The answer was decided by reading the sentence, before the reader
+was run on it: an ISO date, "uncertain", or "none". One
+development label, a date marked "(TBC)", was later corrected to "uncertain".
 """
 import json
 import sys

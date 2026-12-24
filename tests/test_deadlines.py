@@ -31,7 +31,17 @@ class DeadlineTextTests(unittest.TestCase):
             "Deadline: 15 Jan 2027", "Deadline: January 15, 2027", "Deadline: 2027-01-15", "DEADLINE 15 JAN 2027",
             "Closing date: 15th of January 2027", "Closes Friday, 15 January 2027 at 4pm UK time.", "Apply by Jan. 15th, 2027.",
             "Applications are due on or before 15 January 2027.", "Submissions close on 15/01/2027.", "Last date to apply: 15 January, 2027",
-            "15 January 2027 is the deadline for all applications.", "Applications are open until 15 January 2027.")])
+            "15 January 2027 is the deadline for all applications.", "Applications are open until 15 January 2027.",
+            "15 January 2027 deadline.", "Travel grants, 15 January 2027 application deadline", "Applications due Friday, 15 January 2027 at 23:59 UTC.",
+            "Do not miss the deadline: 15 January 2027.", "Applications may be submitted until 15 January 2027.",
+            "The deadline of 15 January 2027 will not be extended.", "Posted 1 December 2026 Deadline: 15 January 2027")])
+
+    def test_denied_or_hedged_dates_are_uncertain(self):
+        self.check([("uncertain", text) for text in (
+            "The application deadline is not January 15, 2027.", "The deadline may be January 15, 2027.", "Deadline TBD, perhaps January 15, 2027.",
+            "No deadline: January 15, 2027.", "Deadline: 15 January 2027 (TBC)", "The deadline is expected to be 15 January 2027.",
+            "The deadline is probably 15 January 2027.", "Provisional: the call might close on 15 January 2027.",
+            "Applications will not be accepted until 15 January 2027.", "The deadline isn't 15 January 2027.")])
 
     def test_time_zones_are_accepted_and_not_converted(self):
         self.check([("2027-01-15", text) for text in (

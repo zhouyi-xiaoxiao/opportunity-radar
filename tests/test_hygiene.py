@@ -41,7 +41,7 @@ class HygieneTests(unittest.TestCase):
                 for note in ("terms", "terms_url", "robots"): self.assertTrue(source[note])
     def test_versions_agree(self):
         version = re.search(r'__version__ = "([^"]+)"', (ROOT / "src/opportunity_radar/__init__.py").read_text(encoding="utf-8"))[1]
-        for name, pattern in (("pyproject.toml", r'(?m)^version = "([^"]+)"'), ("CITATION.cff", r"(?m)^version: (\S+)"), ("CHANGELOG.md", r"(?m)^## (\d\S*)")):
+        for name, pattern in (("setup.py", r'version="([^"]+)"'), ("pyproject.toml", r'(?m)^version = "([^"]+)"'), ("CITATION.cff", r"(?m)^version: (\S+)"), ("CHANGELOG.md", r"(?m)^## (\d\S*)")):
             self.assertEqual(re.search(pattern, (ROOT / name).read_text(encoding="utf-8"))[1], version, name)
 
 if __name__ == "__main__":
