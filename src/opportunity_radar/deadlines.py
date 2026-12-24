@@ -83,8 +83,8 @@ _SENTENCE = re.compile(r"(?<=[a-z\d)\]][.!?])\s+(?=[A-Z])|[\r\n]+")
 # Wording that denies or hedges a date. What counts depends on where it stands:
 # "not" before a date denies it, while "late entries will not be read" after it does not.
 _UNSETTLED = (r"tb[acd]|to\s+be\s+(?:confirmed|announced|decided|determined|advised)|unconfirmed|tentative(?:ly)?|provisional(?:ly)?|perhaps|maybe"
-              r"|possibl[ey]|probabl[ey]|presumably|unofficial|rumou?red|pending|(?:if|once|until|when|unless)\s+(?:\w+\s+)?(?:confirmed|approved|announced|changed)"
-              r"|subject\s+to\s+(?:\w+\s+)?(?:change|confirmation|approval|revision)")
+              r"|possibl[ey]|probabl[ey]|presumably|unofficial|rumou?red|pending|awaiting|preliminary|indicative|draft|under\s+(?:review|discussion|consideration|negotiation)|(?:if|once|until|when|unless)\s+(?:\w+\s+)?(?:confirmed|approved|announced|changed)"
+              r"|subject\s+to\s+(?:\w+\s+)?(?:change|confirmation|approval|revision|review)")
 _NOT_FINAL = (r"(?:not|n't|yet\s+to\s+be|never)\s+(?:been\s+)?(?:yet\s+)?(?:been\s+)?(?:final(?:i[sz]ed)?|fixed|confirmed|set|certain|sure|official|definite|definitive|guaranteed|settled|decided|announced)"
               r"|(?:may|might|could|can|will|likely\s+to)\s+(?:still\s+|yet\s+|well\s+)?(?:change|move|shift|vary|differ|be\s+(?:changed|moved|revised|adjusted|different|updated))")
 _DOUBT = re.compile(
@@ -99,7 +99,21 @@ _DOUBT_BEFORE = re.compile(
     r"|\b(?:" + _UNSETTLED + r"|expected|estimated|anticipated|approximate|likely|proposed|planned|previous|former|old)\s+(?:\w+\s+){0,2}$"
     r"|\b(?:perhaps|maybe|possibly|probably|presumably|we\s+(?:think|believe|expect|guess)|(?:not|un)\s?sure|(?:if|once|until)\s+(?:confirmed|approved))\b[^.;!?]*$", re.I)
 # "Dates are subject to change" elsewhere in the text casts doubt on the date found.
-_DOUBT_ANYWHERE = re.compile(r"\b(?:dates?|deadlines?)\b[^.;!?\n\d]{0,40}?\b(?:" + _UNSETTLED + r"|" + _NOT_FINAL + r")\b", re.I)
+# "A deadline extension is possible" does not.
+_DOUBT_ANYWHERE = re.compile(
+    r"\b(?:dates?|deadlines?)\b(?!\s+extension)[^.;!?\n\d]{0,40}?\b(?!possibl|probabl)(?:" + _UNSETTLED + r"|" + _NOT_FINAL + r")\b", re.I)
+# No list of doubtful words is complete. So a short remark that closes the sentence
+# after a date ("..., awaiting sign-off.") must contain something known to be harmless.
+_REMARK = re.compile(r"\s{0,3}(?:,|\(|\[|:|–|—|-)\s{0,3}([^.;!?()\[\]\n]{2,60})[)\]]?\s{0,3}(?:[.;!]|$)")
+_HARMLESS = re.compile(
+    r"\d|\b(?:a\.?m|p\.?m|noon|midday|midnight|morning|evening|cob|eob|close\s+of\s+business|time|timezone|gmt|utc|bst|cet|cest|est|edt|cst|pst|pdt|et|pt|ist|sast|cat|wat|eat|aoe"
+    r"|anywhere\s+on\s+earth|(?:mon|tues|wednes|thurs|fri|satur|sun)day|annual(?:ly)?|yearly|every\s+year|sharp|firm|final|strict(?:ly)?|hard|extended|confirmed|new|updated"
+    r"|no|not|late|without|only|results?|notifications?|for|open|online|via|through|at|in|by|with|when|after|and|which|who|apply|applications?|submit|submissions?|proposals?|rolling|read\s+more)\b"
+    r"|\.\.\.|…", re.I)
+_KIND = re.compile(
+    r"\s{0,3}(?:is|was)\s+(?:the|our|a|an)\s+((?:\w+\s+){0,3}?)(?:deadline|closing\s+date)\b", re.I)
+_KNOWN_KIND = re.compile(
+    r"(?:(?:application|submission|proposal|abstract|paper|nomination|entry|registration|full|first|next|last|new|final|firm|hard|strict|official|absolute|extended|confirmed|general|online|cfp|grant|funding|call|only)\s+)*", re.I)
 _NO_LIMIT = re.compile(r"\b(?:not\s+(?:\w+\s+){0,3}|(?:may|might|could|expected\s+to|likely\s+to|probably|possibly|perhaps|tentatively|provisionally)\s+)$", re.I)
 # "15 January 2027 deadline", but not "Posted 1 May 2027 Deadline: 1 June 2027"
 _DATE_FIRST = re.compile(
@@ -180,6 +194,10 @@ def _doubtful(sentence: str, item: _Date, marks) -> bool:
     """True when the wording around a deadline date denies it or hedges it."""
     after = _DATE.split(sentence[item.end:item.end+100], maxsplit=1)[0].split(";")[0]
     if _DOUBT_NEXT.match(after) or _DOUBT_AFTER.search(after): return True
+    kind = _KIND.match(sentence, item.end)
+    if kind and not _KNOWN_KIND.fullmatch(kind[1]): return True
+    remark = _REMARK.match(sentence, kind.end() if kind else item.end)
+    if remark and not _HARMLESS.search(remark[1]): return True
     left = [m for m in marks if m[1] and m[0] <= item.start]
     if not left: return bool(_DOUBT.search(sentence[max(0, item.start-60):item.start]))
     end, _, kind, start = left[-1]

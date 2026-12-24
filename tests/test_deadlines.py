@@ -59,10 +59,11 @@ class DeadlineTextTests(unittest.TestCase):
         day = "15 January 2027"
         after = ("TBC", "to be confirmed", "pending confirmation", "if confirmed", "once approved", "perhaps", "maybe", "possibly", "probably", "tentative", "provisional",
                  "subject to change", "but the date is not final", "but this has not been confirmed", "but this may change", "but could still move",
-                 "but the final date will be announced later", "exact date to follow", "at the earliest", "or thereabouts", "estimated", "unconfirmed", "we think")
+                 "but the final date will be announced later", "awaiting confirmation", "under review", "awaiting sign-off", "still being negotiated", "as far as anyone knows", "allegedly", "preliminary", "exact date to follow", "at the earliest", "or thereabouts", "estimated", "unconfirmed", "we think")
         for stem in (f"The deadline is {day}", f"Deadline: {day}", f"Applications close {day}", f"Apply by {day}", f"Applications are open until {day}", f"{day} is the deadline"):
             self.check([("uncertain", f"{stem}{sep.format(words)}.") for words in after for sep in (", {}", " ({})", " - {}")])
-        self.check([("uncertain", f"{words} deadline: {day}") for words in ("Tentative", "Provisional", "Expected", "Estimated", "Likely", "Proposed", "Possible", "Unconfirmed", "Probable application", "No")])
+        self.check([("uncertain", f"{words} deadline: {day}") for words in ("Tentative", "Provisional", "Expected", "Estimated", "Likely", "Proposed", "Possible", "Unconfirmed", "Probable application", "Preliminary", "Awaiting confirmation", "Under review", "No")])
+        self.check([("uncertain", f"{day} is the {word} deadline.") for word in ("proposed", "suggested", "working", "draft", "target submission")])
         self.check([("uncertain", text) for text in (f"Perhaps the deadline is {day}.", f"We think the deadline is {day}.", f"If confirmed, the deadline is {day}.",
             f"The deadline is around {day}.", f"The deadline is likely {day}.", f"Applications probably close on {day}.", f"Deadline: {day}?",
             f"Deadline: {day}. Dates are subject to change.", f"Deadline: {day}. This date is not final.", f"Apply by {day}. The deadline may change.")])
@@ -74,6 +75,9 @@ class DeadlineTextTests(unittest.TestCase):
             "Up to 20 grants may be awarded. Deadline: 15 January 2027.", "Applicants may apply by 15 January 2027.", "You can apply until 15 January 2027 if you are a student.",
             "The deadline for proposals about climate is 15 January 2027.", "Funding is subject to contract. Deadline: 15 January 2027.",
             "Projects could start in May. The deadline is 15 January 2027.", "The final deadline is 15 January 2027.",
+            "Deadline: 15 January 2027, midnight.", "Deadline: 15 January 2027 (annual)", "Deadline: 15 January 2027 (Anywhere on Earth)", "15 January 2027 is the final submission deadline.",
+            "Deadline: 15 January 2027. No deadline extensions are possible.", "Deadline: 15 January 2027. A deadline extension is possible.",
+            "Deadline: 15 January 2027. The date was confirmed by the organisers.",
             "The deadline is 15 January 2027. Timeline: 15 January 2027 deadline for submitting proposals July 2027 (TBC) notification of results")])
 
     def test_other_dates_are_not_deadlines(self):
