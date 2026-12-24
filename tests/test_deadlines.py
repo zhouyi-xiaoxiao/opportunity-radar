@@ -95,8 +95,15 @@ class DeadlineTextTests(unittest.TestCase):
             "Deadline: week of {d}", "Deadline: 11 or {d}", "Deadline for the previous call: {d}", "The original deadline was {d}.", "The deadline will be confirmed on {d}.",
             "Deadline: {d}. The funder reserves the right to change the deadline.", "Please note all dates are estimates. Deadline: {d}")])
 
+    def test_doubt_about_the_call_counts_whatever_the_call_is_about(self):
+        day = "15 January 2027"
+        for subject in ("funding", "project", "research", "award", "grant", "study", "start-up", "results"):
+            self.check([("uncertain", text) for text in (
+                f"It is expected that {subject} applications will close on {day}.", f"The {subject} call is likely to open in October 2026 and close on {day}.", f"Tentative {subject} timeline: deadline {day}",
+                f"Provisional {subject} call: closes {day}", f"Applicants can expect the {subject} call to close on {day}.", f"Planned {subject} schedule: submissions due {day}", f"The {subject} deadline is projected to be {day}.")])
+
     def test_opening_dates_are_not_sure_deadlines(self):
-        for text in ("No applications will be accepted before {d}.", "Applications cannot be submitted until {d}.", "You will not be able to apply until {d}.", "Applications are closed until {d}."):
+        for text in ("No applications will be accepted before {d}.", "Applications cannot be submitted until {d}.", "You will not be able to apply until {d}.", "Applications are closed until {d}.", "Applications won\u2019t open until {d}.", "Applications are on hold until {d}.", "Applications submitted before {d} will be rejected."):
             with self.subTest(text=text): self.assertIn(answer(text.format(d="15 January 2027")), (None, "uncertain"))
 
     def test_cancelled_or_replaced_dates_are_uncertain(self):
@@ -119,6 +126,7 @@ class DeadlineTextTests(unittest.TestCase):
             "Deadline: 15 January 2027. The date was confirmed by the organisers.", "Deadline: 15 January 2027. Interviews may be held in March.", "Deadline: 15 January 2027. Awards will be announced in May.",
             "Deadline: 15 January 2027 Open to: students worldwide", "Apply by 15 January 2027 to be considered.", "Apply by 15 January 2027 using the online form.", "If you would like to apply, the deadline is 15 January 2027.",
             "Deadline: 15 January 2027; results expected in March.", "Results are expected in March; the deadline is 15 January 2027.", "Deadline: 15 January 2027. Estimated awards: 20.", "Deadline: 15 January 2027. Planned start: 1 September 2027.",
+            "Applications should be submitted by 15 January 2027.", "Applications submitted before 15 January 2027 will be considered.", "Deadline: 15 January 2027. Expected start date: 1 September 2027.",
             "No fee. Apply before 15 January 2027.", "The deadline has been extended. New deadline: 15 January 2027.", "Candidates who expect to graduate in 2027 should apply by 15 January 2027.",
             "The deadline has been extended to 15 January 2027.", "The next priority deadline is 15 January 2027.", "The scholarship deadline is 15 January 2027.", "Deadline: 15 January 2027 appeared first on Example.",
             "The deadline is 15 January 2027. Timeline: 15 January 2027 deadline for submitting proposals July 2027 (TBC) notification of results")])
