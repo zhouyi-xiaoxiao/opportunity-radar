@@ -1,0 +1,192 @@
+"""Find an application deadline in English free text.
+
+The result is one of three things:
+
+* a date, when the text ties exactly one complete calendar date to a deadline;
+* "uncertain", when the text talks about a deadline but the date is incomplete,
+  ambiguous (``03/04/2027``), or one of several;
+* nothing, when no deadline wording is attached to a date.
+
+Only the first case is ever scored. The date is the one written in the text: a
+time or time zone next to it is accepted but not converted.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+from datetime import date
+from typing import List, Optional
+import re
+
+FOUND = "text"            # a single date was read from the title or summary
+GIVEN = "field"           # the feed has a deadline field holding a readable date
+UNCERTAIN = "uncertain"   # deadline wording without one unambiguous date
+
+MAX_TEXT = 20_000         # characters examined per item
+MAX_DATES = 200           # dates examined per item
+MAX_GAP = 120             # characters allowed between deadline wording and its date
+
+_MONTHS = {name: n for n, names in enumerate((
+    ("jan", "january"), ("feb", "february"), ("mar", "march"), ("apr", "april"), ("may",),
+    ("jun", "june"), ("jul", "july"), ("aug", "august"), ("sep", "sept", "september"),
+    ("oct", "october"), ("nov", "november"), ("dec", "december")), 1) for name in names}
+_MONTH = r"(?:" + "|".join(sorted(_MONTHS, key=len, reverse=True)) + r")\b\.?"
+_DAY = r"\d{1,2}(?:st|nd|rd|th)?"
+_YEAR = r"(?:19|20)\d{2}(?!\d)"
+_SEP = r"\s{0,3},?\s{0,3}"
+
+_DATE = re.compile(
+    r"(?<![\w/.-])(?:"
+    r"(?P<iso>(?:19|20)\d{2}-\d{1,2}-\d{1,2})(?=\D|$)"
+    r"|(?P<num>\d{1,2}[/.]\d{1,2}[/.](?:19|20)\d{2})(?!\d)"
+    r"|(?P<d1>" + _DAY + r")\s{1,3}(?:of\s{1,3})?(?P<m1>" + _MONTH + r")(?:" + _SEP + r"(?P<y1>" + _YEAR + r"))?"
+    r"|(?P<m2>" + _MONTH + r")\s{0,3}(?P<d2>" + _DAY + r")(?![\d:])(?:" + _SEP + r"(?P<y2>" + _YEAR + r"))?"
+    r"|(?P<m3>" + _MONTH + r")\s{1,3}(?P<y3>" + _YEAR + r")"
+    r")", re.I)
+
+# Wording that ties a date to the end of an application window.
+_CUE = re.compile(
+    r"\b(?:"
+    r"deadlines?|last\s+(?:date|day)|due\s+(?:date|by|on|before)|(?:is|are|was|were)\s+due|target\s+date"
+    r"|clos(?:es?|ed|ing)\s+(?:date|on|at|by)|(?:clos(?:es?|ed))(?=\s+(?:\w+,?\s+){0,2}\d)|clos(?:es?|ed|ing)(?=\s+(?:" + _MONTH + r"|\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH + r"))|closing\s+date"
+    r"|(?:apply|applying|applications?|nominat\w+|submit(?:ted)?|submissions?|proposals?|abstracts?|papers?|interest|register(?:ed)?|completed|received|sent)"
+    r"(?:[^.;:!?]{0,80}?)\s(?:by|before|until|till|no\s+later\s+than|on\s+or\s+before)"
+    r"|(?:open|accepted|extended)\s+(?:until|till|through|to)"
+    r"|application\s+(?:period|window)|submission\s+(?:period|window)"
+    r")\b", re.I)
+
+# Wording that ties a date to something other than the end of the window.
+_OTHER = re.compile(
+    r"\b(?:open(?:s|ed|ing)?\s+(?:on|from|in|since)|opens|opened|launch(?:es|ed)?|start(?:s|ing|ed)?|begin(?:s|ning)?|began"
+    r"|event|held|takes?\s+place|took\s+place|scheduled|notif\w+|told|announced|results?|published|posted|updated"
+    r"|born|years?\s+old|or\s+younger|or\s+older|after|since|from|no\s+earlier\s+than|between|early\s+bird)\b", re.I)
+
+_RANGE = re.compile(r"\s{0,3}(?:-|–|—|to|until|through)\s{0,3}", re.I)
+_LEFT_DAY = re.compile(r"\d\s{0,3}(?:-|–|—|to)\s{0,3}$", re.I)
+_LIST = re.compile(r"\s{0,3}(?:,|;|/|or|and|,\s{0,3}and|,\s{0,3}or)\s{0,3}", re.I)
+_EXTENDED = re.compile(r"\bextended\s+(?:until|till|through|to)\s*$", re.I)
+_PERIOD = re.compile(
+    r"\b(?:(?:application|submission)\s+(?:period|window)|accept\w*\s+(?:applications|proposals|submissions)\s+from"
+    r"|(?:applications|proposals|submissions)\s+(?:are\s+)?(?:open|accepted)\s+from)\b", re.I)
+_SEVERAL = re.compile(r"\bdeadlines\b", re.I)
+_ANOTHER = re.compile(r"\s{0,3}(?:for\b[^,.;()]{0,60}?)?\s{0,3}(?:\(|,?\s{0,3}\b(?:and|or)\b)", re.I)
+_SENTENCE = re.compile(r"(?<=[a-z\d)\]][.!?])\s+(?=[A-Z])|[\r\n]+")
+_VARIES = re.compile(r"\b(?:mostly|usually|typically|varies|vary|each\s+year|every\s+year|expected\s+to)\b", re.I)
+
+
+@dataclass(frozen=True)
+class Deadline:
+    """``date`` is set only when ``status`` is not "uncertain"."""
+    status: str
+    date: Optional[date]
+    text: str
+
+
+@dataclass(frozen=True)
+class _Date:
+    start: int
+    end: int
+    value: Optional[date]     # None when the year or day is missing or ambiguous
+    month_only: bool = False
+
+
+def _make(year, month, day) -> Optional[date]:
+    try:
+        return date(int(year), int(month), int(day))
+    except ValueError:
+        return None
+
+
+def _dates(text: str) -> List[_Date]:
+    out: List[_Date] = []
+    for m in _DATE.finditer(text):
+        value = None
+        if m["iso"]:
+            value = _make(*m["iso"].split("-"))
+        elif m["num"]:
+            a, b, year = re.split(r"[/.]", m["num"])
+            if int(a) > 12: value = _make(year, b, a)
+            elif int(b) > 12: value = _make(year, a, b)
+            elif a == b: value = _make(year, a, b)
+        else:
+            for d, mon, y in (("d1", "m1", "y1"), ("d2", "m2", "y2")):
+                if m[d] and m[y]:
+                    value = _make(m[y], _MONTHS[m[mon].rstrip(".").lower()], re.match(r"\d+", m[d]).group())
+        out.append(_Date(m.start(), m.end(), value, bool(m["m3"])))
+        if len(out) >= MAX_DATES: break
+    return out
+
+
+def parse_date(value) -> Optional[date]:
+    """Read a complete date from a feed's own deadline field, or return None."""
+    text = str(value or "").strip()[:200]
+    found = _dates(text)
+    return found[0].value if len(found) == 1 else None
+
+
+def _sentences(text: str):
+    start = 0
+    for m in _SENTENCE.finditer(text):
+        if m.start() > start: yield text[start:m.start()]
+        start = m.end()
+    if start < len(text): yield text[start:]
+
+
+def _in_sentence(sentence: str) -> List[_Date]:
+    """Dates in this sentence that its wording marks as a deadline."""
+    dates = _dates(sentence)
+    # "The deadline for the September 2027 intake is 1 February 2027"
+    dates = [d for d in dates if not d.month_only] or dates
+    if not dates: return []
+    marks = [(m.end(), True, m) for m in _CUE.finditer(sentence)] + [(m.end(), False, m) for m in _OTHER.finditer(sentence)]
+    marks.sort(key=lambda x: x[0])
+    hits: List[_Date] = []
+    previous_hit = False
+    for n, item in enumerate(dates):
+        gap = sentence[dates[n-1].end:item.start] if n else ""
+        joined = bool(n) and bool(_LIST.fullmatch(gap))
+        ranged = bool(n) and bool(_RANGE.fullmatch(gap))
+        left = [x for x in marks if x[0] <= item.start and (n == 0 or x[0] > dates[n-1].start)]
+        is_deadline = False
+        if ranged:
+            # "January 18 - February 2, 2027": the window ends on the second date.
+            before = sentence[:dates[n-1].start]
+            if _PERIOD.search(before) and not _OTHER.search(before[_PERIOD.search(before).end():]):
+                if previous_hit: hits.pop()
+                is_deadline = True
+            elif previous_hit: is_deadline = True
+        elif left:
+            is_deadline = left[-1][1] and item.start - left[-1][0] <= MAX_GAP and ";" not in sentence[left[-1][0]:item.start]
+            if is_deadline and _EXTENDED.search(sentence[:item.start]): hits = []
+        elif previous_hit:
+            # "15 January and 15 July", "31 January for Semester 1 and 4 July for Semester 2"
+            is_deadline = joined or bool(_ANOTHER.match(gap)) or bool(_SEVERAL.search(sentence))
+        if not is_deadline and not ranged:
+            # "9 September 2026: deadline for submitting proposals"
+            tail = sentence[item.end:item.end+40]
+            if re.match(r"\s{0,3}(?:[:(–—-]|is|was)\s{0,3}(?:\w+\s+){0,3}(?:deadline|closing\s+date)\b", tail, re.I): is_deadline = True
+        if is_deadline and not ranged and item.value is not None and _LEFT_DAY.search(sentence[max(0, item.start-8):item.start]):
+            item = _Date(item.start, item.end, None)
+        if is_deadline: hits.append(item)
+        previous_hit = is_deadline
+    if hits and _VARIES.search(sentence): return [_Date(h.start, h.end, None) for h in hits]
+    return hits
+
+
+def _snippet(sentence: str, hits: List[_Date]) -> str:
+    start = max(0, hits[0].start - 60); end = min(len(sentence), hits[-1].end + 30)
+    text = re.sub(r"\s+", " ", sentence[start:end]).strip()
+    return ("..." if start else "") + text[:200] + ("..." if end < len(sentence) or len(text) > 200 else "")
+
+
+def find_deadline(text: str) -> Optional[Deadline]:
+    """Return the deadline stated in ``text``, an uncertain result, or None."""
+    values = set(); incomplete = False; snippet = ""
+    for sentence in _sentences(str(text or "")[:MAX_TEXT]):
+        hits = _in_sentence(sentence)
+        if not hits: continue
+        if not snippet: snippet = _snippet(sentence, hits)
+        for hit in hits:
+            if hit.value is None: incomplete = True
+            else: values.add(hit.value)
+    if not snippet: return None
+    if len(values) == 1 and not incomplete: return Deadline(FOUND, values.pop(), snippet)
+    return Deadline(UNCERTAIN, None, snippet)

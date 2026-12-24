@@ -6,17 +6,17 @@
 
 - Code: https://github.com/zhouyi-xiaoxiao/opportunity-radar
 - Python 3.9+ standard library only. Install with `python -m pip install .`.
-- `init-config --directory DIR` writes example JSON. `demo` parses an in-memory synthetic RSS feed with no network request.
-- `scan --config FILE --profile FILE --db FILE --output FILE` reads RSS, Atom, JSON Feed, or HTML link-list sources.
+- `init-config --directory DIR` writes a list of real public sources and a neutral profile. `demo` parses an in-memory synthetic RSS feed with no network request.
+- `scan --config FILE --profile FILE --db FILE --output FILE [--verbose]` reads RSS, Atom, JSON, or HTML link-list sources. Exit status 1 means at least one source failed, 2 means unusable arguments or files.
 - `list --db FILE` lists stored rows. `digest --db FILE --format markdown|json` renders the local digest.
 
 ## Behavior and safety
 
-Scoring records weighted components with reasons. Parsers normalize URLs, bound downloads, enforce timeouts, and tolerate malformed input. SQLite uses WAL mode, URL/fingerprint upserts, statuses, and run history. Keep databases and authorized private URLs outside version control. Results are ranked fetched records and do not prove that an opportunity is genuine or open.
+Scoring records weighted components with reasons. Keywords match whole words; `fund*` matches word beginnings. Deadlines are read from feed fields or English text, and unclear ones are marked `uncertain` and add no points. Parsers normalize URLs, bound downloads, enforce timeouts, refuse XML entity declarations, and report malformed input as source errors. SQLite uses WAL mode, URL/fingerprint upserts, statuses, and run history. Keep databases and authorized private URLs outside version control. Results are ranked fetched records and do not prove that an opportunity is genuine or open.
 
 ## Code and tests
 
-Modules are `models`, `parsers`, `scoring`, `storage`, `renderer`, and `cli`. Run `python3 -m unittest discover -s tests -v`.
+Modules are `models`, `parsers`, `deadlines`, `scoring`, `storage`, `renderer`, and `cli`. Run `python3 -m unittest discover -s tests -v`.
 
 ## Author and related entities
 

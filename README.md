@@ -1,51 +1,100 @@
 # opportunity-radar
 
-`opportunity-radar` scans public RSS, Atom, JSON-feed, and simple HTML link-list sources, then produces a ranked Markdown or JSON digest. It is designed for researchers, engineers, community organizers, and small teams who want an auditable shortlist of grants, fellowships, challenges, calls, and RFPs.
+`opportunity-radar` reads public RSS, Atom, JSON, and HTML link-list pages, scores each entry against a keyword profile you write, and produces a ranked Markdown or JSON list. Every score comes with its reasons. It is meant for researchers and small teams who follow grants, fellowships, competitions, and calls for papers.
+
+It runs on Python 3.9 or newer, uses only the standard library, and needs no account or API key.
 
 ## Quickstart
 
-Requires Python 3.9 or newer. Runtime dependencies are Python's standard library only.
+Run these from a checkout of this repository:
 
 ```bash
 python -m pip install .
 opportunity-radar init-config --directory .
 opportunity-radar demo
-opportunity-radar scan --config examples/sources.example.json --profile examples/profile.example.json --db radar.sqlite --output digest.md
+opportunity-radar scan --config examples/sources.example.json --profile examples/profile.example.json --db radar.sqlite --output digest.md --verbose
 opportunity-radar list --db radar.sqlite
 opportunity-radar digest --db radar.sqlite --format json
 ```
 
-`demo` uses an in-memory synthetic feed and makes no network request. A scan accepts local `file://` URLs, which makes fixture testing and offline use straightforward.
+`init-config` writes a source list and a neutral researcher profile to `examples/`. It leaves files you have edited alone unless you add `--force`. `demo` uses built-in data and makes no network request. `scan` requests each source once.
+
+<!-- example -->
+
+## Default sources
+
+All of them are public and need no login. The terms and `robots.txt` of each were last checked on 2026-12-24; the source file records what was found, with a link. Check the terms yourself before republishing anything or scanning often.
+
+| Id | What it lists | Terms |
+|---|---|---|
+| `ukri-opportunities` | UK research funding | mostly CC BY-NC-SA 4.0 |
+| `nsf-upcoming-due-dates` | US National Science Foundation, next due dates | public feed, no limit stated |
+| `nsf-funding` | US National Science Foundation, new programmes | public feed, no limit stated |
+| `msca` | Marie Skłodowska-Curie Actions news and calls | CC BY 4.0 |
+| `terra-viva-grants` | grants for environment, energy, and agriculture | no commercial copying |
+| `opportunity-desk` | fellowships, scholarships, prizes | free information resource |
+| `opportunities-for-africans` | scholarships, fellowships, contests | no terms page found |
+| `codabench` | machine-learning competitions | non-commercial, with credit |
+| `wikicfp-ai` | calls for papers in AI | CC BY-SA 3.0 |
+| `confs-tech-data`, `confs-tech-general`, `confs-tech-python` | conference calls for talks | MIT |
+
+WikiCFP asks for five seconds between requests, and the scanner does not pause between sources, so keep to one WikiCFP category per scan. The confs.tech files are per year; change `2027` in the address when needed. `opportunities-for-africans` can be switched off with `"enabled": false` if you only want sources with written terms.
+
+## Deadlines
+
+A deadline field in the feed is used when there is one. Otherwise the title and summary are searched for wording such as "Deadline:", "apply by", "closes on", or "open until" next to a date. These forms are read: `15 Jan 2027`, `January 15th, 2027`, `2027-01-15`, `15/01/2027`, and the same with a time or time zone beside them. The date is kept as written and not converted between time zones.
+
+When the text mentions a deadline but not one clear date, the entry is marked `uncertain` and gets no urgency points. That covers a missing year, several rounds, and `03/04/2027`, which means different days in different countries.
+
+The reader was measured on 130 sentences copied from public feeds and labelled by hand (`tests/data/deadline_sentences.json`):
+
+| Set | Sentences | With a date | Precision | Recall |
+|---|---|---|---|---|
+| development, used while writing the rules | 93 | 59 | 59/59 | 59/59 |
+| held-out, from other sites, labelled before the first run | 37 | 15 | 15/16 (94%) | 15/15 |
+
+Precision is how many of the returned dates were right; recall is how many of the labelled dates were returned. The held-out set is small, so expect some errors: its one wrong date came from a two-stage deadline where only the first stage was read. English is the only language covered. Reproduce the numbers with `python tests/evaluate_deadlines.py --errors`.
+
+Many feeds, UKRI and WikiCFP among them, do not put the deadline in the feed at all. Always confirm dates on the linked page.
 
 ## Scoring
 
-Every item receives a deterministic score from a profile. Positive keyword weights are added for matches in the title and summary. Negative keyword weights reduce the score. An optional domain bonus rewards trusted source domains. A deadline inside the configured window receives an urgency boost, with nearer dates receiving a larger share. Excluded keywords filter an item before ranking. The digest includes each component and the matching reasons, so a reader can inspect every decision.
+- `keywords` and `negative_keywords` add their weight once when they occur in the title or summary.
+- Keywords match whole words and ignore case: `data` does not match "database". End a keyword with `*` to match word beginnings: `fund*` matches "funding". A space also matches a hyphen, so `open source` finds "open-source". Next to Chinese, Japanese, or Korean characters no word boundary is needed.
+- `excluded_keywords` drop an entry, as does a score below `minimum_score`.
+- `domain_bonus` adds points for a site and its subdomains.
+- A deadline within `deadline_window_days` adds up to `deadline_urgency_weight` points, more as it gets closer.
+- `hide_past_deadlines` drops entries whose deadline has passed.
 
-## Source formats
+Scores are stored at scan time. `list` and `digest` show the stored values and do not recalculate them.
 
-Sources declare `rss`, `atom`, `json`, or `html`. JSON accepts JSON Feed's `items` array and a simple `opportunities` array. HTML parsing extracts ordinary anchor links and nearby text. Network requests use a bounded timeout, a size cap, and URL normalization.
+## Your own sources
+
+Each source has an `id`, a `url`, and a `format`: `rss`, `atom`, `json`, `html`, or `auto`. `name`, `enabled`, and `timeout` are optional. JSON may be a list or an object with `items`, `opportunities`, or `results`; if entries have an `id` but no address, set `url_template`, for example `https://example.org/contests/{id}/`. HTML pages yield their links. Relative links are resolved against the source address. `file://` addresses work for local files.
+
+Do not commit private feed addresses or credentials.
+
+## Errors and exit status
+
+A source that cannot be fetched or parsed is listed under "Source errors" in the report, and the other sources are still read. `--verbose` prints one line per source to standard error.
+
+| Status | Meaning |
+|---|---|
+| 0 | every enabled source was read |
+| 1 | at least one source failed; the report was still written |
+| 2 | wrong arguments, or a configuration file or database could not be used |
+
+Responses over 6 MB and XML with entity declarations are refused.
 
 ## Storage
 
-SQLite is opened in WAL mode. Items are idempotently upserted by canonical URL, with a content fingerprint fallback. Statuses (`new`, `seen`, `dismissed`, and `saved`) survive rescans. Run history records scan outcomes. The database is local state and should stay outside version control.
+Results are kept in a local SQLite file, one row per address. `save` and `dismiss` take an address or database id, and that status survives later scans; dismissed entries are left out of reports.
 
-## FAQ
+## Upgrading from 0.1
 
-**Does it need an API key?** No. Public sources work without credentials.
+Keywords used to match inside other words. If you relied on that, add `*`: `fund` no longer matches "funding", but `fund*` does. `scan` now exits with 1 when any source fails, not only when nothing was collected. Existing databases are upgraded when opened. See [CHANGELOG.md](CHANGELOG.md).
 
-**Can I use private feeds?** You can configure a local or authorized feed, but do not commit private URLs, credentials, or personal data.
+## Related repositories and author
 
-**Why is a result missing?** Check that the source is enabled, the declared format matches its payload, and the item is not excluded by profile rules. Use `--verbose` for parser errors.
-
-**Can I add a parser?** Yes. Keep it stdlib-only, normalize URLs, handle malformed input safely, and add `unittest` coverage.
-
-## Answer-first FAQ
-
-**What does this do?** It turns configured public feeds or link lists into a ranked, explainable opportunity digest stored locally.
-
-**Is it safe to run offline?** Yes. `demo` is fully in-memory, and scans can use local `file://` fixtures. Network scans use bounded timeouts and response sizes.
-
-## Related Repositories & Author
-
-- Author and person profile: [zhouyixiaoxiao.com](https://zhouyixiaoxiao.com/) · [GitHub](https://github.com/zhouyi-xiaoxiao) · [LinkedIn](https://www.linkedin.com/in/zhouyixiaoxiao/)
+- Author: [zhouyixiaoxiao.com](https://zhouyixiaoxiao.com/) · [GitHub](https://github.com/zhouyi-xiaoxiao) · [LinkedIn](https://www.linkedin.com/in/zhouyixiaoxiao/)
 - Related repositories: [catchup-ledger](https://github.com/zhouyi-xiaoxiao/catchup-ledger), [apple-silicon-memory-governor](https://github.com/zhouyi-xiaoxiao/apple-silicon-memory-governor), [oss-portfolio-guardian](https://github.com/zhouyi-xiaoxiao/oss-portfolio-guardian), [tana-audit-harness](https://github.com/zhouyi-xiaoxiao/tana-audit-harness)
