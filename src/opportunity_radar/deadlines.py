@@ -42,22 +42,32 @@ _DATE = re.compile(
     r"|(?P<m3>" + _MONTH + r")\s{1,3}(?P<y3>" + _YEAR + r")"
     r")", re.I)
 
-# Wording that ties a date to the end of an application window.
+# Wording that ties a date to a deadline whatever the rest of the sentence says.
 _CUE = re.compile(
-    r"\b(?:"
-    r"deadlines?|last\s+(?:date|day)|due\s+(?:date|by|on|before)|(?:is|are|was|were)\s+due|target\s+date"
-    r"|clos(?:es?|ed|ing)\s+(?:date|on|at|by)|(?:clos(?:es?|ed))(?=\s+(?:\w+,?\s+){0,2}\d)|clos(?:es?|ed|ing)(?=\s+(?:" + _MONTH + r"|\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH + r"))|closing\s+date"
-    r"|(?:apply|applying|applications?|nominat\w+|submit(?:ted)?|submissions?|proposals?|abstracts?|papers?|interest|register(?:ed)?|completed|received|sent)"
-    r"(?:[^.;:!?]{0,80}?)\s(?:by|before|until|till|no\s+later\s+than|on\s+or\s+before)"
-    r"|(?:open|accepted|extended)\s+(?:until|till|through|to)"
-    r"|application\s+(?:period|window)|submission\s+(?:period|window)"
-    r")\b", re.I)
+    r"\b(?:deadlines?|last\s+(?:date|day)|due\s+(?:date|by|on|before)|(?:is|are|was|were)\s+due|target\s+date|closing\s+date"
+    r"|application\s+(?:period|window)|submission\s+(?:period|window))\b", re.I)
+
+# "by 1 May", "closes 1 May", "open until 1 May" count only when the words just
+# before them are about applying. A library can be open until 1 May too.
+_LIMIT = re.compile(
+    r"\b(?:(?P<by>by|before|until|till|no\s+later\s+than|on\s+or\s+before)"
+    r"|(?:open|accepted|extended)\s+(?:until|till|through|to)|clos(?:es?|ed|ing)(?:\s+(?:on|at|by))?)(?=[\s:(])", re.I)
+_ACTION = (r"apply|applying|applications?|nominate|nominations?|submit|submitted|submissions?|proposals?|abstracts?|papers?"
+           r"|expressions?\s+of\s+interest|entries|register")
+_APPLYING = re.compile(r"\b(?:" + _ACTION + r")\b", re.I)
+_SUBJECT = re.compile(r"\b(?:" + _ACTION + r"|deadlines?|calls?|rounds?|competitions?|funding|grants?|scholarships?|fellowships?|awards?|prizes?|schemes?)\b", re.I)
+_DONE = re.compile(r"\b(?:published|reviewed|evaluated|funded|awarded|selected|notified|told|announced|presented|keep)\b", re.I)
+# Words that may stand between "by" and the date itself.
+_FILLER = re.compile(
+    r"(?:[\s,:(]|\d{1,2}[:.]\d{2}|\d{1,2}\s?(?:am|pm)|\b(?:the|end|of|on|at|midnight|noon|am|pm|latest|time|(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+    r"|mon|tue|wed|thu|fri|sat|sun|gmt|utc|bst|cet|cest|est|edt|pst|pdt|et|pt|aoe)\b\.?|\))*", re.I)
 
 # Wording that ties a date to something other than the end of the window.
 _OTHER = re.compile(
     r"\b(?:open(?:s|ed|ing)?\s+(?:on|from|in|since)|opens|opened|launch(?:es|ed)?|start(?:s|ing|ed)?|begin(?:s|ning)?|began"
     r"|event|held|takes?\s+place|took\s+place|scheduled|notif\w+|told|announced|results?|published|posted|updated"
-    r"|born|years?\s+old|or\s+younger|or\s+older|after|since|from|no\s+earlier\s+than|between|early\s+bird)\b", re.I)
+    r"|born|years?\s+old|or\s+younger|or\s+older|after|since|from|no\s+earlier\s+than|between|early\s+bird"
+    r"|and\s+the\s+\w+\s+(?:is|are|will|runs))\b", re.I)
 
 _RANGE = re.compile(r"\s{0,3}(?:-|–|—|to|until|through)\s{0,3}", re.I)
 _LEFT_DAY = re.compile(r"\d\s{0,3}(?:-|–|—|to)\s{0,3}$", re.I)
@@ -67,7 +77,7 @@ _PERIOD = re.compile(
     r"\b(?:(?:application|submission)\s+(?:period|window)|accept\w*\s+(?:applications|proposals|submissions)\s+from"
     r"|(?:applications|proposals|submissions)\s+(?:are\s+)?(?:open|accepted)\s+from)\b", re.I)
 _SEVERAL = re.compile(r"\bdeadlines\b", re.I)
-_ANOTHER = re.compile(r"\s{0,3}(?:for\b[^,.;()]{0,60}?)?\s{0,3}(?:\(|,?\s{0,3}\b(?:and|or)\b)", re.I)
+_ANOTHER = re.compile(r"\s{0,3}(?:for\b[^,.;()]{0,60}?)?\s{0,3}(?:\(|,?\s{0,3}\b(?:and|or)\b|[;,/]?\s{0,3}(?:stage|round|phase|cycle|step)\b)", re.I)
 _SENTENCE = re.compile(r"(?<=[a-z\d)\]][.!?])\s+(?=[A-Z])|[\r\n]+")
 _VARIES = re.compile(r"\b(?:mostly|usually|typically|varies|vary|each\s+year|every\s+year|expected\s+to)\b", re.I)
 
@@ -130,13 +140,24 @@ def _sentences(text: str):
     if start < len(text): yield text[start:]
 
 
+def _limits(sentence: str):
+    """Ends of the "by", "until", and "closes" wordings that are about applying."""
+    for m in _LIMIT.finditer(sentence):
+        before = re.split(r"[.;:!?]", sentence[max(0, m.start()-90):m.start()])[-1]
+        about = None
+        for about in (_APPLYING if m["by"] else _SUBJECT).finditer(before): pass
+        starts_sentence = not m["by"] and not re.search(r"\w", before)
+        if starts_sentence or (about and not _DONE.search(before[about.end():])): yield m
+
+
 def _in_sentence(sentence: str) -> List[_Date]:
     """Dates in this sentence that its wording marks as a deadline."""
     dates = _dates(sentence)
     # "The deadline for the September 2027 intake is 1 February 2027"
     dates = [d for d in dates if not d.month_only] or dates
     if not dates: return []
-    marks = [(m.end(), True, m) for m in _CUE.finditer(sentence)] + [(m.end(), False, m) for m in _OTHER.finditer(sentence)]
+    marks = [(m.end(), True, "cue") for m in _CUE.finditer(sentence)] + [(m.end(), True, "limit") for m in _limits(sentence)]
+    marks += [(m.end(), False, "other") for m in _OTHER.finditer(sentence)]
     marks.sort(key=lambda x: x[0])
     hits: List[_Date] = []
     previous_hit = False
@@ -155,6 +176,7 @@ def _in_sentence(sentence: str) -> List[_Date]:
             elif previous_hit: is_deadline = True
         elif left:
             is_deadline = left[-1][1] and item.start - left[-1][0] <= MAX_GAP and ";" not in sentence[left[-1][0]:item.start]
+            if is_deadline and left[-1][2] == "limit": is_deadline = bool(_FILLER.fullmatch(sentence, left[-1][0], item.start))
             if is_deadline and _EXTENDED.search(sentence[:item.start]): hits = []
         elif previous_hit:
             # "15 January and 15 July", "31 January for Semester 1 and 4 July for Semester 2"

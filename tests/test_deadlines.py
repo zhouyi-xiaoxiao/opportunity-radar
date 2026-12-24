@@ -42,11 +42,15 @@ class DeadlineTextTests(unittest.TestCase):
         self.check([("uncertain", text) for text in (
             "Deadline: 15 January", "Deadline: January 2027", "Deadline: 03/04/2027", "Deadline: 31 February 2027",
             "Deadline: 15-20 January 2027", "Abstract deadline: 1 March 2027. Paper deadline: 1 April 2027.",
-            "The deadlines are 1 March, 1 June, and 1 September 2027.")])
+            "The deadlines are 1 March, 1 June, and 1 September 2027.", "Deadline: 15 January 2027 (UK applicants), 1 February 2027 (others).",
+            "Deadline: stage one: 15 January 2027; stage two - 1 March 2027")])
 
     def test_other_dates_are_not_deadlines(self):
         self.check([(None, text) for text in (
             "", "Applications open on 15 January 2027.", "The workshop takes place on 15 January 2027.", "Rolling admissions, no deadline.",
+            "The library is open until 15 January 2027.", "The exhibition closes on 15 January 2027.", "Projects must be completed by 15 January 2027.",
+            "Papers published before 15 January 2027 are not eligible.", "Applicants must have received their PhD by 15 January 2027.",
+            "Submit your application before the workshop on 15 January 2027.", "The deadline is soon and the conference is on 15 January 2027.",
             "Published 15 January 2027.", "Winners will be announced on 15 January 2027.", "Applicants must be 35 or younger on 15 January 2027.")])
 
     def test_nearest_wording_wins(self):
@@ -95,7 +99,7 @@ class LabelledSentenceTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.rows), 60); self.assertEqual(len({r["text"] for r in self.rows}), len(self.rows))
 
     def test_measured_quality_does_not_drop(self):
-        for split, precision, recall in (("development", 1.0, 1.0), ("held-out", 15/16, 1.0)):
+        for split, precision, recall in (("development", 1.0, 1.0), ("held-out", 31/34, 31/35)):
             m = measure([r for r in self.rows if r["split"] == split])
             self.assertGreaterEqual(m["precision"], precision, split); self.assertGreaterEqual(m["recall"], recall, split)
 

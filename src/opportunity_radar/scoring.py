@@ -58,7 +58,7 @@ def score_item(item: OpportunityItem, profile: ScoringProfile, reference_date: O
         days=(dl-ref).days; breakdown["days_to_deadline"]=float(days)
         if 0 <= days <= profile.deadline_window_days:
             urgency=profile.deadline_urgency_weight * (profile.deadline_window_days-days+1)/(profile.deadline_window_days+1)
-            reasons.append(f"deadline in {days} day(s) ({urgency:g})")
+            reasons.append(f"deadline in {days} day(s) ({round(urgency,2):g})")
         elif days < 0: past=True; reasons.append("deadline passed")
     elif item.deadline_status==UNCERTAIN: reasons.append("deadline uncertain, no urgency boost")
     breakdown["deadline_urgency"]=urgency

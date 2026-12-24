@@ -46,14 +46,14 @@ A deadline field in the feed is used when there is one. Otherwise the title and 
 
 When the text mentions a deadline but not one clear date, the entry is marked `uncertain` and gets no urgency points. That covers a missing year, several rounds, and `03/04/2027`, which means different days in different countries.
 
-The reader was measured on 130 sentences copied from public feeds and labelled by hand (`tests/data/deadline_sentences.json`):
+The reader was measured on 191 sentences copied from public feeds and labelled by hand (`tests/data/deadline_sentences.json`):
 
-| Set | Sentences | With a date | Precision | Recall |
+| Set | Sentences | With a deadline date | Precision | Recall |
 |---|---|---|---|---|
-| development, used while writing the rules | 93 | 59 | 59/59 | 59/59 |
-| held-out, from other sites, labelled before the first run | 37 | 15 | 15/16 (94%) | 15/15 |
+| development, used while writing the rules | 130 | 74 | 74/74 | 74/74 |
+| held-out, 20 other sites | 61 | 35 | 31/34 (91%) | 31/35 (89%) |
 
-Precision is how many of the returned dates were right; recall is how many of the labelled dates were returned. The held-out set is small, so expect some errors: its one wrong date came from a two-stage deadline where only the first stage was read. English is the only language covered. Reproduce the numbers with `python tests/evaluate_deadlines.py --errors`.
+Precision is how many of the returned dates were right; recall is how many of the labelled dates were returned. The held-out sentences were labelled before the reader was run on them, and the rules were not changed afterwards, so that row is the one to expect on new sources. All three wrong dates were real deadlines for something else: sending questions or reference letters. The missed dates were mostly application periods written as "from October 1 to December 31, 2026". Only English is covered. Reproduce the numbers with `python tests/evaluate_deadlines.py --errors`.
 
 Many feeds, UKRI and WikiCFP among them, do not put the deadline in the feed at all. Always confirm dates on the linked page.
 
