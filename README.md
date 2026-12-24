@@ -24,32 +24,32 @@ opportunity-radar digest --db radar.sqlite --format json
 From a run on 2026-12-24 with the default files. Each source prints one line:
 
 ```text
-ok    ukri-opportunities: 20 entries, 20 kept, 20 new, 1.3s
-ok    nsf-upcoming-due-dates: 7 entries, 7 kept, 7 new, 0.3s
-ok    nsf-funding: 15 entries, 15 kept, 15 new, 0.3s
-ok    msca: 10 entries, 8 kept, 8 new, 0.4s
+ok    ukri-opportunities: 20 entries, 20 kept, 20 new, 1.4s
+ok    nsf-upcoming-due-dates: 7 entries, 7 kept, 7 new, 1.5s
+ok    nsf-funding: 15 entries, 15 kept, 15 new, 0.5s
+ok    msca: 10 entries, 9 kept, 9 new, 2.9s
 ok    terra-viva-grants: 10 entries, 10 kept, 10 new, 2.2s
-ok    opportunity-desk: 10 entries, 8 kept, 8 new, 4.0s
+ok    opportunity-desk: 10 entries, 8 kept, 8 new, 1.6s
 ok    opportunities-for-africans: 10 entries, 9 kept, 9 new, 0.6s
-ok    codabench: 20 entries, 8 kept, 8 new, 0.8s
-ok    wikicfp-ai: 20 entries, 3 kept, 3 new, 0.2s
-ok    confs-tech-data: 29 entries, 5 kept, 5 new, 0.3s
-ok    confs-tech-general: 18 entries, 1 kept, 1 new, 0.4s
-ok    confs-tech-python: 3 entries, 2 kept, 0 new, 0.7s
+ok    codabench: 20 entries, 8 kept, 8 new, 1.1s
+ok    wikicfp-ai: 20 entries, 3 kept, 3 new, 0.3s
+ok    confs-tech-data: 29 entries, 5 kept, 5 new, 0.2s
+ok    confs-tech-general: 18 entries, 1 kept, 1 new, 1.5s
+ok    confs-tech-python: 3 entries, 2 kept, 0 new, 0.4s
 ```
 
-`digest.md` had 94 entries. Its header and three of them, unedited:
+`digest.md` had 95 entries. Its header and three of them, unedited:
 
 ````markdown
 # Opportunity digest
 
-Generated: 2026-12-24T02:23:10+00:00
+Generated: 2026-12-24T03:18:12+00:00
 
 Sources read: 12 of 12
 
 ## Ranked opportunities
 
-### 1. Tribal Colleges and Universities Program (TCUP) — 11.65
+### 2. Tribal Colleges and Universities Program (TCUP) — 11.65
 
 - URL: https://www.nsf.gov/funding/opportunities/tcup-tribal-colleges-universities-program/nsf21-595
 - Source: nsf-upcoming-due-dates
@@ -66,7 +66,7 @@ Full Proposal Deadline Date: January 11, 2027 Small Grants for Research (SGR) Pr
 
 UK registered government research organisations can apply for grants from £50,000 up to £250,000 to move viable public sector knowledge assets towards commercial readiness. This funding is provided by the Government Office for Technology Transfer (GOTT). Innovate UK
 
-### 34. CityAI by CityJS Conference — 5.09
+### 36. CityAI by CityJS Conference — 5.09
 
 - URL: https://london.cityaiconf.org/
 - Source: confs-tech-python
