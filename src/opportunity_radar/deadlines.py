@@ -111,7 +111,7 @@ _HARMLESS = re.compile(
     r"|no|not|late|without|only|results?|notifications?|for|open|online|via|through|at|in|by|with|when|after|and|which|who|apply|applications?|submit|submissions?|proposals?|rolling|read\s+more)\b"
     r"|\.\.\.|…", re.I)
 _KIND = re.compile(
-    r"\s{0,3}(?:is|was)\s+(?:the|our|a|an)\s+((?:\w+\s+){0,3}?)(?:deadline|closing\s+date)\b", re.I)
+    r"\s{0,3}(?:is|was)\s+(?:the|our|a|an)\s+((?:[\w-]+\s+){0,3}?)(?:deadline|closing\s+date)\b", re.I)
 _KNOWN_KIND = re.compile(
     r"(?:(?:application|submission|proposal|abstract|paper|nomination|entry|registration|full|first|next|last|new|final|firm|hard|strict|official|absolute|extended|confirmed|general|online|cfp|grant|funding|call|only)\s+)*", re.I)
 _NO_LIMIT = re.compile(r"\b(?:not\s+(?:\w+\s+){0,3}|(?:may|might|could|expected\s+to|likely\s+to|probably|possibly|perhaps|tentatively|provisionally)\s+)$", re.I)
@@ -239,7 +239,7 @@ def _in_sentence(sentence: str) -> List[_Date]:
         if not is_deadline and not ranged:
             # "9 September 2026: deadline for submitting proposals"
             tail = sentence[item.end:item.end+40]
-            if re.match(r"\s{0,3}(?:[:(–—-]|is|was)\s{0,3}(?:\w+\s+){0,3}(?:deadline|closing\s+date)\b", tail, re.I): is_deadline = True
+            if re.match(r"\s{0,3}(?:[:(–—-]|is|was)\s{0,3}(?:[\w-]+\s+){0,3}(?:deadline|closing\s+date)\b", tail, re.I): is_deadline = True
             first = None if left else _DATE_FIRST.match(sentence, item.end)
             if first:
                 rest = sentence[first.end():dates[n+1].start] if n+1 < len(dates) else "."

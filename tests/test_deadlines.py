@@ -63,7 +63,7 @@ class DeadlineTextTests(unittest.TestCase):
         for stem in (f"The deadline is {day}", f"Deadline: {day}", f"Applications close {day}", f"Apply by {day}", f"Applications are open until {day}", f"{day} is the deadline"):
             self.check([("uncertain", f"{stem}{sep.format(words)}.") for words in after for sep in (", {}", " ({})", " - {}")])
         self.check([("uncertain", f"{words} deadline: {day}") for words in ("Tentative", "Provisional", "Expected", "Estimated", "Likely", "Proposed", "Possible", "Unconfirmed", "Probable application", "Preliminary", "Awaiting confirmation", "Under review", "No")])
-        self.check([("uncertain", f"{day} is the {word} deadline.") for word in ("proposed", "suggested", "working", "draft", "target submission")])
+        self.check([("uncertain", f"{day} is the {word} deadline.") for word in ("proposed", "suggested", "hoped-for", "working", "draft", "target submission")])
         self.check([("uncertain", text) for text in (f"Perhaps the deadline is {day}.", f"We think the deadline is {day}.", f"If confirmed, the deadline is {day}.",
             f"The deadline is around {day}.", f"The deadline is likely {day}.", f"Applications probably close on {day}.", f"Deadline: {day}?",
             f"Deadline: {day}. Dates are subject to change.", f"Deadline: {day}. This date is not final.", f"Apply by {day}. The deadline may change.")])
