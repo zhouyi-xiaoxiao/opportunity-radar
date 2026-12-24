@@ -99,7 +99,7 @@ WikiCFP asks for five seconds between requests, and the scanner does not pause b
 
 A deadline field in the feed is used when there is one. Otherwise the title and summary are searched for wording such as "Deadline:", "apply by", "closes on", or "open until" next to a date. These forms are read: `15 Jan 2027`, `January 15th, 2027`, `2027-01-15`, `15/01/2027`, and the same with a time or time zone beside them. The date is kept as written and not converted between time zones.
 
-When the text mentions a deadline but not one clear date, the entry is marked `uncertain` and gets no urgency points. That covers a missing year, several rounds, wording such as "may be" or "TBC", and `03/04/2027`, which means different days in different countries.
+When the text mentions a deadline but not one clear date, the entry is marked `uncertain` and gets no urgency points. That covers a missing year, several rounds, wording such as "may be", "subject to change", or "TBC", and `03/04/2027`, which means different days in different countries.
 
 The reader was measured on 191 sentences copied from public feeds and labelled one at a time by reading them (`tests/data/deadline_sentences.json`):
 
@@ -108,7 +108,7 @@ The reader was measured on 191 sentences copied from public feeds and labelled o
 | development, used while writing the rules | 130 | 73 | 73/73 | 73/73 |
 | held-out, 20 other sites | 61 | 35 | 31/34 (91%) | 31/35 (89%) |
 
-Precision is how many of the returned dates were right; recall is how many of the labelled dates were returned. The held-out sentences were labelled before the reader was run on them, so that row is the one to expect on new sources. One later change made denied and tentative dates uncertain and added two word orders; it came from a code review, not from this set, and left the held-out row as it was. All three wrong dates were real deadlines for something else: sending questions or reference letters. The missed dates were mostly application periods written as "from October 1 to December 31, 2026". Only English is covered. Reproduce the numbers with `python tests/evaluate_deadlines.py --errors`.
+Precision is how many of the returned dates were right; recall is how many of the labelled dates were returned. The held-out sentences were labelled before the reader was run on them, so that row is the one to expect on new sources. Later changes made denied and tentative dates uncertain and added two word orders; they came from code review, not from this set, and left the held-out row as it was. All three wrong dates were real deadlines for something else: sending questions or reference letters. The missed dates were mostly application periods written as "from October 1 to December 31, 2026". Only English is covered. Reproduce the numbers with `python tests/evaluate_deadlines.py --errors`.
 
 Many feeds, UKRI and WikiCFP among them, do not put the deadline in the feed at all. Always confirm dates on the linked page.
 

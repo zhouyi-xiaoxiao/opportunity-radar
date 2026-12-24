@@ -80,16 +80,27 @@ _PERIOD = re.compile(
 _SEVERAL = re.compile(r"\bdeadlines\b", re.I)
 _ANOTHER = re.compile(r"\s{0,3}(?:for\b[^,.;()]{0,60}?)?\s{0,3}(?:\(|,?\s{0,3}\b(?:and|or)\b|[;,/]?\s{0,3}(?:stage|round|phase|cycle|step)\b)", re.I)
 _SENTENCE = re.compile(r"(?<=[a-z\d)\]][.!?])\s+(?=[A-Z])|[\r\n]+")
-# "The deadline is not / may be / is expected to be ...", "Deadline TBD, perhaps ..."
+# Wording that denies or hedges a date. What counts depends on where it stands:
+# "not" before a date denies it, while "late entries will not be read" after it does not.
+_UNSETTLED = (r"tb[acd]|to\s+be\s+(?:confirmed|announced|decided|determined|advised)|unconfirmed|tentative(?:ly)?|provisional(?:ly)?|perhaps|maybe"
+              r"|possibl[ey]|probabl[ey]|presumably|unofficial|rumou?red|pending|(?:if|once|until|when|unless)\s+(?:\w+\s+)?(?:confirmed|approved|announced|changed)"
+              r"|subject\s+to\s+(?:\w+\s+)?(?:change|confirmation|approval|revision)")
+_NOT_FINAL = (r"(?:not|n't|yet\s+to\s+be|never)\s+(?:been\s+)?(?:yet\s+)?(?:been\s+)?(?:final(?:i[sz]ed)?|fixed|confirmed|set|certain|sure|official|definite|definitive|guaranteed|settled|decided|announced)"
+              r"|(?:may|might|could|can|will|likely\s+to)\s+(?:still\s+|yet\s+|well\s+)?(?:change|move|shift|vary|differ|be\s+(?:changed|moved|revised|adjusted|different|updated))")
 _DOUBT = re.compile(
-    r"\b(?:not|never|may\s+be|might|could|perhaps|maybe|possibly|probably|likely|tentative(?:ly)?|provisional(?:ly)?|expected|estimated"
-    r"|anticipated|approx(?:imately)?|around|circa|unconfirmed|tb[acd]|to\s+be\s+(?:confirmed|announced|decided|determined))\b|n't\b", re.I)
+    r"\b(?:" + _UNSETTLED + r"|not|never|may\s+be|might|could|likely|expected|estimated|anticipated|proposed|planned|approx(?:imately|imate)?|roughly|circa|unclear|unknown)\b"
+    r"|n't\b|\b(?:about|around|near|c\.)\s*$|\?", re.I)
 _DOUBT_AFTER = re.compile(
-    r"\s{0,3}[(\[,:–—-]{0,2}\s{0,3}(?:tb[acd]|to\s+be\s+(?:confirmed|announced|decided|determined)|provisional|tentative|estimated|expected"
-    r"|unconfirmed|subject\s+to\s+change|at\s+the\s+earliest)\b", re.I)
-_CONFIRM = re.compile(r"\b(?:TB[ACD]|to\s+be\s+(?:confirmed|announced|decided|determined))\b", re.I)
-_NO_DEADLINE = re.compile(r"\b(?:no|without|not\s+(?:a|the|yet))\s+(?:\w+\s+)?$", re.I)
-_NO_LIMIT = re.compile(r"\b(?:not\s+(?:\w+\s+){0,3}|(?:may|might|could|expected\s+to|likely\s+to)\s+)$", re.I)
+    r"\b(?:" + _UNSETTLED + r"|" + _NOT_FINAL + r"|(?:final|exact|confirmed|official|actual)\s+(?:\w+\s+){0,2}(?:will|to)\s+(?:be|follow)"
+    r"|at\s+the\s+earliest|or\s+(?:thereabouts|so|later)|approx(?:imately|imate)?|roughly|we\s+(?:think|believe|expect)|unclear|unsure)\b", re.I)
+_DOUBT_NEXT = re.compile(r"(?:\s{0,3}(?:(?:is|was)\s+)?(?:(?:the|a|an|our)\s+)?(?:\w+\s+){0,2}(?:deadline|closing\s+date)\b)?\s{0,3}(?:\?|[(\[,:–—-]{0,2}\s{0,3}(?:estimated|estimate|expected|proposed|planned|likely|guess)\b)", re.I)
+_DOUBT_BEFORE = re.compile(
+    r"\b(?:no|without|not\s+(?:a|the|yet))\s+(?:\w+\s+)?$"
+    r"|\b(?:" + _UNSETTLED + r"|expected|estimated|anticipated|approximate|likely|proposed|planned|previous|former|old)\s+(?:\w+\s+){0,2}$"
+    r"|\b(?:perhaps|maybe|possibly|probably|presumably|we\s+(?:think|believe|expect|guess)|(?:not|un)\s?sure|(?:if|once|until)\s+(?:confirmed|approved))\b[^.;!?]*$", re.I)
+# "Dates are subject to change" elsewhere in the text casts doubt on the date found.
+_DOUBT_ANYWHERE = re.compile(r"\b(?:dates?|deadlines?)\b[^.;!?\n]{0,40}?\b(?:" + _UNSETTLED + r"|" + _NOT_FINAL + r")\b", re.I)
+_NO_LIMIT = re.compile(r"\b(?:not\s+(?:\w+\s+){0,3}|(?:may|might|could|expected\s+to|likely\s+to|probably|possibly|perhaps|tentatively|provisionally)\s+)$", re.I)
 # "15 January 2027 deadline", but not "Posted 1 May 2027 Deadline: 1 June 2027"
 _DATE_FIRST = re.compile(
     r"\s{0,3}(?:(?:application|submission|proposal|abstract|paper|nomination|entry|final|cfp)\s+){0,2}(?:deadline|closing\s+date)\b(?!\s{0,3}[:–—-])", re.I)
@@ -140,10 +151,11 @@ def _dates(text: str) -> List[_Date]:
 
 
 def parse_date(value) -> Optional[date]:
-    """Read a complete date from a feed's own deadline field, or return None."""
+    """Read a complete, unhedged date from a feed's own deadline field, or return None."""
     text = str(value or "").strip()[:200]
     found = _dates(text)
-    return found[0].value if len(found) == 1 else None
+    if len(found) != 1 or _DOUBT.search(text) or _DOUBT_AFTER.search(text) or _DOUBT_NEXT.match(text, found[0].end): return None
+    return found[0].value
 
 
 def _sentences(text: str):
@@ -166,14 +178,13 @@ def _limits(sentence: str):
 
 def _doubtful(sentence: str, item: _Date, marks) -> bool:
     """True when the wording around a deadline date denies it or hedges it."""
-    if _DOUBT_AFTER.match(sentence, item.end): return True
-    after = _DATE.split(sentence[item.end:item.end+80], maxsplit=1)[0].split(";")[0]
-    if _CONFIRM.search(after): return True
+    after = _DATE.split(sentence[item.end:item.end+100], maxsplit=1)[0].split(";")[0]
+    if _DOUBT_NEXT.match(after) or _DOUBT_AFTER.search(after): return True
     left = [m for m in marks if m[1] and m[0] <= item.start]
-    if not left: return False
+    if not left: return bool(_DOUBT.search(sentence[max(0, item.start-60):item.start]))
     end, _, kind, start = left[-1]
     before = sentence[max(0, start-60):start]
-    return bool(_DOUBT.search(sentence[end:item.start]) or (_NO_LIMIT if kind == "limit" else _NO_DEADLINE).search(before))
+    return bool(_DOUBT.search(sentence[end:item.start]) or _DOUBT_BEFORE.search(before) or (kind == "limit" and _NO_LIMIT.search(before)))
 
 
 def _in_sentence(sentence: str) -> List[_Date]:
@@ -232,8 +243,9 @@ def _snippet(sentence: str, hits: List[_Date]) -> str:
 
 def find_deadline(text: str) -> Optional[Deadline]:
     """Return the deadline stated in ``text``, an uncertain result, or None."""
+    text = str(text or "")[:MAX_TEXT]
     values = set(); incomplete = False; snippet = ""
-    for sentence in _sentences(str(text or "")[:MAX_TEXT]):
+    for sentence in _sentences(text):
         hits = _in_sentence(sentence)
         if not hits: continue
         if not snippet: snippet = _snippet(sentence, hits)
@@ -241,5 +253,5 @@ def find_deadline(text: str) -> Optional[Deadline]:
             if hit.value is None: incomplete = True
             else: values.add(hit.value)
     if not snippet: return None
-    if len(values) == 1 and not incomplete: return Deadline(FOUND, values.pop(), snippet)
+    if len(values) == 1 and not incomplete and not _DOUBT_ANYWHERE.search(text): return Deadline(FOUND, values.pop(), snippet)
     return Deadline(UNCERTAIN, None, snippet)
