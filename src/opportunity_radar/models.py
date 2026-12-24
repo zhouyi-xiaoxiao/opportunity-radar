@@ -62,6 +62,7 @@ class ScoredOpportunity:
     breakdown: Dict[str, float]
     reasons: List[str] = field(default_factory=list)
     excluded: bool = False
+    hide_after: Optional[str] = None   # ISO date; reports leave the entry out once this day is over
     def to_dict(self) -> Dict[str, Any]:
         d = self.item.to_dict(); d.update(score=self.score, breakdown=self.breakdown, reasons=self.reasons, excluded=self.excluded); return d
 

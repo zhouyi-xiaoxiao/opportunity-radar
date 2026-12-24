@@ -3,12 +3,17 @@ from pathlib import Path as _Path
 sys.path.insert(0, str(_Path(__file__).parents[1] / "src"))
 import json, tempfile, unittest
 from pathlib import Path
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from datetime import date
 from io import StringIO
+from unittest import mock
 from opportunity_radar.cli import main
 from opportunity_radar.models import OpportunityItem, ScoredOpportunity
 from opportunity_radar.storage import Store
 from opportunity_radar.renderer import render_markdown, render_json
+@contextmanager
+def _patched(day):
+ with mock.patch('opportunity_radar.scoring.date',day),mock.patch('opportunity_radar.storage.date',day,create=True): yield
 class StorageCliTests(unittest.TestCase):
  def row(self,title='A',url='https://example.org/a'):
   return ScoredOpportunity(OpportunityItem(title,url,'Summary',source_id='s'),4,{'total':4},['reason'])
@@ -72,4 +77,48 @@ class StorageCliTests(unittest.TestCase):
   text=lambda **k: render_markdown(DigestReport('now',[ScoredOpportunity(OpportunityItem('A','https://example.org/a',**k),1,{},[])]))
   self.assertIn('Deadline: 2027-01-15 (read from "Due 15 Jan 2027")',text(deadline='2027-01-15',deadline_status='text',deadline_text='Due 15 Jan 2027'))
   self.assertIn('Deadline: uncertain, check the page (text: "Due May")',text(deadline_status='uncertain',deadline_text='Due May')); self.assertNotIn('Deadline',text())
+ def dated_scan(self,root,today,entries,**profile):
+  """Scan ``entries`` into one database as if today were ``today``; return the report."""
+  feed=root/'dated.json'; feed.write_text(json.dumps(entries)); prof=root/'p.json'; prof.write_text(json.dumps(dict({'keywords':{'research':3},'hide_past_deadlines':True},**profile)))
+  with self.on(today): code,out,_=self.scan(root,[{'id':'f','url':feed.as_uri(),'format':'json'}],'--profile',str(prof))
+  self.assertEqual(code,0); return out
+ def on(self,today):
+  class Day(date):
+   @classmethod
+   def today(cls): return cls.fromisoformat(today)
+  return _patched(Day)
+ def digest(self,root,today,*command):
+  out=StringIO()
+  with self.on(today),redirect_stdout(out): self.assertEqual(main([*(command or ('digest',)),'--db',str(root/'db.sqlite')]),0)
+  return out.getvalue()
+ grant={'title':'Research grant','url':'https://example.org/g','deadline':'2027-01-15'}
+ other={'title':'Research prize','url':'https://example.org/p'}
+ def test_entry_that_expires_between_two_scans_leaves_the_report(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); self.assertIn('deadline in 5 day(s)',self.dated_scan(root,'2027-01-10',[self.grant,self.other]))
+   out=self.dated_scan(root,'2027-02-10',[self.grant,self.other]); self.assertNotIn('Research grant',out); self.assertIn('Research prize',out)
+   self.assertNotIn('Research grant',self.digest(root,'2027-02-10')); self.assertNotIn('Research grant',self.digest(root,'2027-02-10','list'))
+   self.assertIn('3\tResearch grant',self.digest(root,'2027-02-10','list','--all'))
+   with Store(str(root/'db.sqlite')) as s: row=next(x for x in s.list_items(True) if x.item.title=='Research grant'); self.assertIn('deadline passed',row.reasons); self.assertTrue(row.excluded)
+ def test_entry_removed_from_the_feed_still_expires(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); self.dated_scan(root,'2027-01-10',[self.grant,self.other]); self.assertIn('Research grant',self.digest(root,'2027-01-15')); self.assertNotIn('Research grant',self.digest(root,'2027-01-16'))
+   self.assertNotIn('Research grant',self.dated_scan(root,'2027-02-10',[self.other]))
+ def test_expired_entry_stays_when_not_asked_to_hide(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); self.dated_scan(root,'2027-01-10',[self.grant],hide_past_deadlines=False); out=self.dated_scan(root,'2027-02-10',[self.grant],hide_past_deadlines=False)
+   self.assertIn('Research grant',out); self.assertIn('deadline passed',out); self.assertNotIn('day(s)',out)
+ def test_status_survives_expiry_and_a_new_deadline_brings_the_entry_back(self):
+  for status,command in (('saved','save'),('dismissed','dismiss')):
+   with self.subTest(status=status),tempfile.TemporaryDirectory() as d:
+    root=Path(d); self.dated_scan(root,'2027-01-10',[self.grant]); self.digest(root,'2027-01-10',command,self.grant['url']); self.dated_scan(root,'2027-02-10',[self.grant])
+    with Store(str(root/'db.sqlite')) as s: self.assertEqual(s.conn.execute('SELECT status FROM items').fetchall()[0][0],status)
+    self.assertEqual('Research grant' in self.dated_scan(root,'2027-02-11',[dict(self.grant,deadline='2027-03-01')]),status=='saved')
+ def test_newly_excluded_entry_leaves_the_report(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); self.dated_scan(root,'2027-01-10',[self.grant]); out=self.dated_scan(root,'2027-01-11',[dict(self.grant,title='Closed: research grant')],excluded_keywords=['closed']); self.assertNotIn('esearch grant',out)
+ def test_entry_kept_by_one_source_is_not_hidden_by_another(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); self.dated_scan(root,'2027-01-10',[self.grant])
+   for entries in ([self.other,self.grant,dict(self.grant,deadline='2027-03-01')],[dict(self.grant,deadline='2027-03-01'),self.grant]): self.assertIn('Research grant',self.dated_scan(root,'2027-02-10',entries))
 if __name__=='__main__': unittest.main()

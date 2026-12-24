@@ -63,7 +63,8 @@ def score_item(item: OpportunityItem, profile: ScoringProfile, reference_date: O
     elif item.deadline_status==UNCERTAIN: reasons.append("deadline uncertain, no urgency boost")
     breakdown["deadline_urgency"]=urgency
     score=round(positive+negative+domain+urgency, 2); breakdown["total"]=score
-    return ScoredOpportunity(item, score, breakdown, reasons, score < profile.minimum_score or (past and profile.hide_past_deadlines))
+    hide_after=dl.isoformat() if dl and profile.hide_past_deadlines else None
+    return ScoredOpportunity(item, score, breakdown, reasons, score < profile.minimum_score or (past and profile.hide_past_deadlines), hide_after)
 
 def rank(items: Iterable[OpportunityItem], profile: ScoringProfile, reference_date: Optional[date] = None) -> List[ScoredOpportunity]:
     rows=[score_item(x,profile,reference_date) for x in items]
