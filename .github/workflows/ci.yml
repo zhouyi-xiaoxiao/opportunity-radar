@@ -6,10 +6,12 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Python 3.9 has no build for Ubuntu 26.04, which is what ubuntu-latest is now.
+    runs-on: ${{ matrix.python-version == '3.9' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.9", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,9 +21,10 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Compile check
         run: python -m compileall -q src tests
+      - name: Deadline reader against labelled sentences
+        run: python tests/evaluate_deadlines.py --errors
       - name: Install package
         run: python -m pip install .
-      - name: CLI smoke tests
-        run: |
-          opportunity-radar --help
-          opportunity-radar demo
+      - name: Run the README commands with the installed package
+        # Local files stand in for the feeds, so CI sends no traffic to the listed sites.
+        run: python tests/run_readme_commands.py

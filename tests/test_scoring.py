@@ -24,5 +24,16 @@ class ScoringTests(unittest.TestCase):
  def test_empty(self): self.assertEqual(score_item(self.item(title='Plain',url='https://other.test/x'),ScoringProfile()).score,0)
  def test_breakdown_total(self):
   x=score_item(self.item(),self.profile()); self.assertEqual(x.breakdown['total'],x.score)
+ def test_keywords_match_whole_words(self):
+  score=lambda key,title: score_item(self.item(title=title),ScoringProfile(keywords={key:1})).breakdown['keywords']
+  for key,title in (('data','Open database'),('fund','Refund policy'),('ai','Maintain a chair'),('grant','Immigrants')): self.assertEqual(score(key,title),0,(key,title))
+  for key,title in (('data','Open data, now'),('AI','AI-safety call'),('open source','Open-source  prize'),('fund*','New funding'),('c++','A C++ contest'),('data','DATA')): self.assertEqual(score(key,title),1,(key,title))
+ def test_chinese_keywords_match_inside_text(self):
+  score=lambda key,title: score_item(self.item(title=title),ScoringProfile(keywords={key:1})).breakdown['keywords']
+  for key,title in (('奖学金','2027年奖学金申请'),('ai','面向AI研究的资助'),('データ','オープンデータ助成')): self.assertEqual(score(key,title),1,(key,title))
+ def test_exclusion_uses_whole_words(self):
+  self.assertFalse(score_item(self.item(title='Disclosed research'),self.profile()).excluded)
+ def test_empty_keyword_matches_nothing(self):
+  self.assertEqual(score_item(self.item(url='https://other.test/x'),ScoringProfile(keywords={'':5,'*':5})).score,0)
  def test_tags_survive(self): self.assertEqual(self.item(tags=['x']).tags,['x'])
 if __name__=='__main__': unittest.main()

@@ -1,0 +1,30 @@
+{
+  "keywords": {
+    "research*": 3,
+    "fellowship*": 4,
+    "grant*": 3,
+    "scholarship*": 3,
+    "call for proposals": 3,
+    "challenge*": 2,
+    "competition*": 2,
+    "prize*": 2,
+    "open source": 3,
+    "data": 2,
+    "python": 2,
+    "AI": 1
+  },
+  "negative_keywords": {
+    "internship*": -4,
+    "sale": -8,
+    "webinar*": -3
+  },
+  "excluded_keywords": ["expired", "applications closed"],
+  "domain_bonus": {
+    "ukri.org": 2,
+    "nsf.gov": 2
+  },
+  "deadline_window_days": 45,
+  "deadline_urgency_weight": 6,
+  "minimum_score": 2,
+  "hide_past_deadlines": true
+}

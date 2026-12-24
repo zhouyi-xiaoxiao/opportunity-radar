@@ -6,3 +6,6 @@ __pycache__/
 radar.db*
 *.sqlite*
 .DS_Store
+build/
+/examples/
+/digest.md
