@@ -73,7 +73,8 @@ class DeadlineTextTests(unittest.TestCase):
             "The deadline is 15 January 2027 and will not be extended.", "Deadline: 15 January 2027, no exceptions.", "Deadline: 15 January 2027, results expected in March.",
             "Up to 20 grants may be awarded. Deadline: 15 January 2027.", "Applicants may apply by 15 January 2027.", "You can apply until 15 January 2027 if you are a student.",
             "The deadline for proposals about climate is 15 January 2027.", "Funding is subject to contract. Deadline: 15 January 2027.",
-            "Projects could start in May. The deadline is 15 January 2027.", "The final deadline is 15 January 2027.")])
+            "Projects could start in May. The deadline is 15 January 2027.", "The final deadline is 15 January 2027.",
+            "The deadline is 15 January 2027. Timeline: 15 January 2027 deadline for submitting proposals July 2027 (TBC) notification of results")])
 
     def test_other_dates_are_not_deadlines(self):
         self.check([(None, text) for text in (

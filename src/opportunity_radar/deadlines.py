@@ -99,7 +99,7 @@ _DOUBT_BEFORE = re.compile(
     r"|\b(?:" + _UNSETTLED + r"|expected|estimated|anticipated|approximate|likely|proposed|planned|previous|former|old)\s+(?:\w+\s+){0,2}$"
     r"|\b(?:perhaps|maybe|possibly|probably|presumably|we\s+(?:think|believe|expect|guess)|(?:not|un)\s?sure|(?:if|once|until)\s+(?:confirmed|approved))\b[^.;!?]*$", re.I)
 # "Dates are subject to change" elsewhere in the text casts doubt on the date found.
-_DOUBT_ANYWHERE = re.compile(r"\b(?:dates?|deadlines?)\b[^.;!?\n]{0,40}?\b(?:" + _UNSETTLED + r"|" + _NOT_FINAL + r")\b", re.I)
+_DOUBT_ANYWHERE = re.compile(r"\b(?:dates?|deadlines?)\b[^.;!?\n\d]{0,40}?\b(?:" + _UNSETTLED + r"|" + _NOT_FINAL + r")\b", re.I)
 _NO_LIMIT = re.compile(r"\b(?:not\s+(?:\w+\s+){0,3}|(?:may|might|could|expected\s+to|likely\s+to|probably|possibly|perhaps|tentatively|provisionally)\s+)$", re.I)
 # "15 January 2027 deadline", but not "Posted 1 May 2027 Deadline: 1 June 2027"
 _DATE_FIRST = re.compile(
