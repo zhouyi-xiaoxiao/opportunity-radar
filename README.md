@@ -99,7 +99,7 @@ WikiCFP asks for five seconds between requests, and the scanner does not pause b
 
 A deadline field in the feed is used when there is one. Otherwise the title and summary are searched for wording such as "Deadline:", "apply by", "closes on", or "open until" next to a date. These forms are read: `15 Jan 2027`, `January 15th, 2027`, `2027-01-15`, `15/01/2027`, and the same with a time or time zone beside them. The date is kept as written and not converted between time zones.
 
-When the text mentions a deadline but not one clear date, the entry is marked `uncertain` and gets no urgency points. That covers a missing year, several rounds, a cancelled or postponed date, wording such as "may be", "suggested", "for now", or "subject to change" in the same sentence, "TBC" or "This may change" in the next one, a remark after the date that the reader does not recognise, and `03/04/2027`, which means different days in different countries.
+When the text mentions a deadline but not one clear date, the entry is marked `uncertain` and gets no urgency points. That covers a missing year, several rounds, a cancelled or postponed date, wording such as "expected", "tentative", "suggested", or "subject to change" in the same sentence or right before or after it, a remark after the date that the reader does not recognise, and `03/04/2027`, which means different days in different countries.
 
 The reader was measured on 191 sentences copied from public feeds (`tests/data/deadline_sentences.json`). A language model labelled them one at a time by reading them; no person has checked the labels independently.
 
