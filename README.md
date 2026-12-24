@@ -38,7 +38,7 @@ ok    confs-tech-general: 18 entries, 1 kept, 1 new, 1.5s
 ok    confs-tech-python: 3 entries, 2 kept, 0 new, 0.4s
 ```
 
-`digest.md` had 95 entries. Its header and three of them, unedited:
+`digest.md` had 95 entries. Its header and three of them, unedited. Entry 1, not shown, was a call that had closed in September: its page marks the date "(TBC)", so the deadline counted as uncertain and the entry was not hidden.
 
 ````markdown
 # Opportunity digest
@@ -99,16 +99,24 @@ WikiCFP asks for five seconds between requests, and the scanner does not pause b
 
 A deadline field in the feed is used when there is one. Otherwise the title and summary are searched for wording such as "Deadline:", "apply by", "closes on", or "open until" next to a date. These forms are read: `15 Jan 2027`, `January 15th, 2027`, `2027-01-15`, `15/01/2027`, and the same with a time or time zone beside them. The date is kept as written and not converted between time zones.
 
-When the text mentions a deadline but not one clear date, the entry is marked `uncertain` and gets no urgency points. That covers a missing year, several rounds, wording such as "may be", "subject to change", or "TBC", a closing remark the reader does not recognise, and `03/04/2027`, which means different days in different countries.
+When the text mentions a deadline but not one clear date, the entry is marked `uncertain` and gets no urgency points. That covers a missing year, several rounds, a cancelled or postponed date, wording such as "may be", "suggested", "for now", or "subject to change" in the same sentence, "TBC" or "This may change" in the next one, a remark after the date that the reader does not recognise, and `03/04/2027`, which means different days in different countries.
 
-The reader was measured on 191 sentences copied from public feeds and labelled one at a time by reading them (`tests/data/deadline_sentences.json`):
+The reader was measured on 191 sentences copied from public feeds (`tests/data/deadline_sentences.json`). A language model labelled them one at a time by reading them; no person has checked the labels independently.
 
 | Set | Sentences | With a deadline date | Precision | Recall |
 |---|---|---|---|---|
 | development, used while writing the rules | 130 | 73 | 73/73 | 73/73 |
 | held-out, 20 other sites | 61 | 35 | 31/34 (91%) | 31/35 (89%) |
 
-Precision is how many of the returned dates were right; recall is how many of the labelled dates were returned. The held-out sentences were labelled before the reader was run on them, so that row is the one to expect on new sources. Later changes made denied and tentative dates uncertain and added two word orders; they came from code review, not from this set, and left the held-out row as it was. All three wrong dates were real deadlines for something else: sending questions or reference letters. The missed dates were mostly application periods written as "from October 1 to December 31, 2026". Only English is covered. Reproduce the numbers with `python tests/evaluate_deadlines.py --errors`.
+Precision is how many of the returned dates were right; recall is how many of the labelled dates were returned. The held-out sentences were labelled before the reader was run on them, so that row is the one to expect on new sources. Later changes made denied, tentative, and cancelled dates uncertain and added two word orders; they came from code review, not from this set, and left the held-out row as it was. All three wrong dates were real deadlines for something else: sending questions or reference letters. Reproduce the numbers with `python tests/evaluate_deadlines.py --errors`.
+
+Known limits:
+
+- When in doubt the reader gives up a date rather than guess, so some clear dates are marked `uncertain`: "15 January 2027 (Round 1)", "(final deadline)", "(UK applicants)", or ", at the latest".
+- Application periods written as "runs from October 1 to December 31, 2026" are missed.
+- A deadline for something other than applying, such as sending questions, can be taken for the application deadline.
+- Doubt expressed in words the reader does not know, or more than one sentence away from the date, can go unnoticed.
+- Only English is covered.
 
 Many feeds, UKRI and WikiCFP among them, do not put the deadline in the feed at all. Always confirm dates on the linked page.
 
@@ -119,9 +127,9 @@ Many feeds, UKRI and WikiCFP among them, do not put the deadline in the feed at 
 - `excluded_keywords` drop an entry, as does a score below `minimum_score`.
 - `domain_bonus` adds points for a site and its subdomains.
 - A deadline within `deadline_window_days` adds up to `deadline_urgency_weight` points, more as it gets closer.
-- `hide_past_deadlines` drops entries whose deadline has passed.
+- `hide_past_deadlines` leaves out entries whose deadline has passed, including entries stored by earlier scans. Uncertain deadlines do not count as passed.
 
-Scores are stored at scan time. `list` and `digest` show the stored values and do not recalculate them.
+Scores are stored at scan time. `list` and `digest` show the stored values and do not recalculate them, except that entries expiring since the scan are left out when `hide_past_deadlines` was on.
 
 ## Your own sources
 
@@ -143,7 +151,7 @@ Responses over 6 MB and XML with entity declarations are refused.
 
 ## Storage
 
-Results are kept in a local SQLite file, one row per address. `save` and `dismiss` take an address or database id, and that status survives later scans; dismissed entries are left out of reports.
+Results are kept in a local SQLite file, one row per address. `save` and `dismiss` take an address or database id, and that status survives later scans; dismissed entries are left out of reports. A stored entry that a later scan excludes, or that has expired with `hide_past_deadlines` on, stays in the file but leaves the reports, even if you saved it. `list --all` shows everything. The entry returns when a scan finds it with a new deadline.
 
 ## Upgrading from 0.1
 

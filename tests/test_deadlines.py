@@ -68,6 +68,22 @@ class DeadlineTextTests(unittest.TestCase):
             f"The deadline is around {day}.", f"The deadline is likely {day}.", f"Applications probably close on {day}.", f"Deadline: {day}?",
             f"Deadline: {day}. Dates are subject to change.", f"Deadline: {day}. This date is not final.", f"Apply by {day}. The deadline may change.")])
 
+    def test_doubt_without_punctuation_or_in_the_next_sentence(self):
+        day = "15 January 2027"
+        self.check([("uncertain", f"{stem} {words}.") for stem in (f"The deadline is {day}", f"Applications close on {day}")
+                    for words in ("for now", "in principle", "not fully confirmed", "as things stand", "if all goes well", "or so", "with luck", "but do check again", "at the time of writing", "and we might move it", "(?)")])
+        self.check([("uncertain", f"Deadline: {day}{sep}{words}") for sep in (". ", "\n") for words in ("TBC.", "To be confirmed.", "Provisional.", "Subject to approval.", "This may change.", "This is only a guess.",
+                    "The date may slip.", "The exact date will be announced later.", "We are not sure about this date.", "The call was cancelled.")])
+        self.check([("uncertain", text) for text in (f"Suggested deadline: {day}.", f"The suggested deadline is {day}.", f"The unverified deadline is {day}.", f"Target deadline: {day}.",
+            f"In principle, the deadline is {day}.", f"Assuming approval, the deadline is {day}.", f"Last year the deadline was {day}.", f"The deadline should be {day}.", f"The deadline is thought to be {day}.",
+            f"Applications should close on {day}.", f"All dates are provisional. Deadline: {day}.", f"Provisional timetable. Deadline: {day}.",
+            f"Deadline: {day}, for planning purposes only.", f"Deadline: {day}, open to change.", f"The deadline is {day}, and the date may slip.")])
+
+    def test_cancelled_or_replaced_dates_are_uncertain(self):
+        day = "15 January 2027"
+        self.check([("uncertain", text) for text in (f"The deadline of {day} has been cancelled.", f"The deadline of {day} no longer applies.", f"The {day} deadline has been withdrawn.",
+            f"The deadline of {day} has been extended.", f"Deadline: {day} (postponed)", f"The deadline had been {day}.")])
+
     def test_settled_dates_survive_nearby_wording(self):
         self.check([("2027-01-15", text) for text in (
             "Deadline: 15 January 2027. Late applications will not be accepted.", "Apply by 15 January 2027, late entries are not considered.",
@@ -80,7 +96,9 @@ class DeadlineTextTests(unittest.TestCase):
             "Deadline: 15 January 2027 (no deadline extensions are possible).", "Deadline: 15 January 2027 - no extensions are possible.",
             "Deadline: 15 January 2027 (Brussels time).", "The deadline for documents is 15 January 2027, except for the medical certificate.", "The scheme closes on 15 January 2027, and you need an offer by then.",
             "15 January 2027: Closing date for first-round applications.", "Deadline: 15 January 2027, at noon.", "Deadline: 15 January 2027, for the September intake.", "Deadline: 15 January 2027. A deadline extension is possible.",
-            "Deadline: 15 January 2027. The date was confirmed by the organisers.",
+            "Deadline: 15 January 2027. The date was confirmed by the organisers.", "Deadline: 15 January 2027. Interviews may be held in March.", "Deadline: 15 January 2027. Awards will be announced in May.",
+            "Deadline: 15 January 2027 Open to: students worldwide", "Apply by 15 January 2027 to be considered.", "Apply by 15 January 2027 using the online form.", "If you would like to apply, the deadline is 15 January 2027.",
+            "The deadline has been extended to 15 January 2027.", "The next priority deadline is 15 January 2027.", "The scholarship deadline is 15 January 2027.", "Deadline: 15 January 2027 appeared first on Example.",
             "The deadline is 15 January 2027. Timeline: 15 January 2027 deadline for submitting proposals July 2027 (TBC) notification of results")])
 
     def test_other_dates_are_not_deadlines(self):
@@ -99,8 +117,9 @@ class DeadlineTextTests(unittest.TestCase):
 
     def test_feed_field(self):
         self.assertEqual(parse_date("Fri, 15 Jan 2027 23:59:00 +0000"), date(2027, 1, 15))
-        
-        for text in ("2027-01-15 (TBC)", "approximately 2027-01-15", "2027-01-15 subject to change", "not 2027-01-15", "2027-01-15?", "expected 15 January 2027"):
+        for text in ("2027-01-15", "2027-01-15T23:59:00+01:00", "15 January 2027, 5pm Brussels time", "January 15, 2027 (Anywhere on Earth)"):
+            with self.subTest(text=text): self.assertEqual(parse_date(text), date(2027, 1, 15))
+        for text in ("2027-01-15 (TBC)", "approximately 2027-01-15", "2027-01-15 subject to change", "not 2027-01-15", "2027-01-15?", "expected 15 January 2027", "2027-01-15 for now", "2027-01-15, suggested by the organiser", "2027-01-15, by our estimate"):
             with self.subTest(text=text): self.assertIsNone(parse_date(text))
         self.assertIsNone(parse_date("mid January")); self.assertIsNone(parse_date(None))
 

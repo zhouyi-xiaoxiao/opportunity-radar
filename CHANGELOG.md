@@ -15,7 +15,7 @@
 
 - Twelve real public sources and a neutral researcher profile as the default configuration.
 - Deadlines are read from titles and summaries. Unclear ones are marked `uncertain` and add no points.
-- `scan --verbose`, `init-config --force`, `--version`, the `hide_past_deadlines` profile option, and the `url_template` source option.
+- `scan --verbose`, `init-config --force`, `--version`, the `hide_past_deadlines` profile option (it also covers entries stored by earlier scans), and the `url_template` source option.
 - The deadline field of confs.tech files (`cfpEndDate`) and the `results` list used by some web APIs are understood.
 - Python 3.9 in the automated checks, and a step that runs the README commands with the installed package.
 
@@ -26,7 +26,9 @@
 - `init-config` keeps example files you have edited.
 - The example files moved from `examples/` to `src/opportunity_radar/examples/`.
 - Deadlines are stored as ISO dates; the original wording is kept in `deadline_text`.
-- Databases from 0.1.0 get two new columns when opened.
+- A stored entry that a later scan excludes is updated and left out of reports. It used to keep its old score and reasons.
+- `list --all` includes excluded and expired entries as well as dismissed ones.
+- Databases from 0.1.0 get four new columns when opened.
 
 ### Security
 

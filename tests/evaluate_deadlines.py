@@ -3,9 +3,8 @@
 Run from the repository root:  python tests/evaluate_deadlines.py [--errors]
 
 Each row of tests/data/deadline_sentences.json is one sentence copied from a
-public feed. The answer was decided by reading the sentence, before the reader
-was run on it: an ISO date, "uncertain", or "none". One
-development label, a date marked "(TBC)", was later corrected to "uncertain".
+public feed. A language model decided the answer by reading the sentence, before
+the reader was run on it: an ISO date, "uncertain", or "none". One development label, a date marked "(TBC)", was later corrected to "uncertain".
 """
 import json
 import sys

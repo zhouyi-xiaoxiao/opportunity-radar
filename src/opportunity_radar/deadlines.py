@@ -82,11 +82,26 @@ _ANOTHER = re.compile(r"\s{0,3}(?:for\b[^,.;()]{0,60}?)?\s{0,3}(?:\(|,?\s{0,3}\b
 _SENTENCE = re.compile(r"(?<=[a-z\d)\]][.!?])\s+(?=[A-Z])|[\r\n]+")
 # Wording that denies or hedges a date. What counts depends on where it stands:
 # "not" before a date denies it, while "late entries will not be read" after it does not.
-_UNSETTLED = (r"tb[acd]|to\s+be\s+(?:confirmed|announced|decided|determined|advised)|unconfirmed|tentative(?:ly)?|provisional(?:ly)?|perhaps|maybe"
+_UNSETTLED = (r"tb[acd]|to\s+be\s+(?:confirmed|announced|decided|determined|advised|agreed|finali[sz]ed|fixed|set|settled|verified|approved)|unconfirmed|tentative(?:ly)?|provisional(?:ly)?|perhaps|maybe"
               r"|possibl[ey]|probabl[ey]|presumably|unofficial|rumou?red|pending|awaiting|preliminary|indicative|draft|under\s+(?:review|discussion|consideration|negotiation)|(?:if|once|until|when|unless)\s+(?:\w+\s+)?(?:confirmed|approved|announced|changed)"
               r"|subject\s+to\s+(?:\w+\s+)?(?:change|confirmation|approval|revision|review)")
 _NOT_FINAL = (r"(?:not|n't|yet\s+to\s+be|never)\s+(?:been\s+)?(?:yet\s+)?(?:been\s+)?(?:final(?:i[sz]ed)?|fixed|confirmed|set|certain|sure|official|definite|definitive|guaranteed|settled|decided|announced)"
               r"|(?:may|might|could|can|will|likely\s+to)\s+(?:still\s+|yet\s+|well\s+)?(?:change|move|shift|vary|differ|be\s+(?:changed|moved|revised|adjusted|different|updated))")
+# Broader wording that only counts next to a deadline date, never in the rest of the text.
+_UNSURE = (_UNSETTLED + r"|" + _NOT_FINAL + r"|for\s+(?:now|the\s+(?:time\s+being|moment|present))|for\s+(?:\w+\s+)?(?:planning|guidance|illustration|reference|discussion|orientation)"
+           r"|in\s+(?:principle|theory)|(?:suggest|estimat|guess|assum|speculat|approximat)\w*|projected|proposed|planned|intended|hoped|hopefully|expected\s+(?:date|deadline)|notional|placeholder"
+           r"|open\s+to\s+(?:\w+\s+)?(?:change|revision|review|discussion|negotiation|adjustment|debate)|(?:may|might|could|can|will|likely\s+to)\s+(?:still\s+|yet\s+|well\s+|also\s+)?(?:slip|be\s+(?:postponed|delayed|brought\s+forward|extended|rescheduled|amended|altered))"
+           r"|not\s+(?:\w+\s+){0,2}(?:confirmed|final|fixed|certain|agreed|approved|binding|official)|yet\s+to\s+be\s+\w+|(?:alleged|reported|apparent|supposed)ly|as\s+far\s+as|working\s+(?:date|deadline|assumption)"
+           r"|(?:another|different|new|revised|later|earlier)\s+(?:date|day|deadline)\s+(?:is|may|might|could|will)|last\s+year(?:'s)?|unless|don't\s+know|do\s+not\s+know|no\s+guarantee|nothing\s+(?:is|has)|with\s+(?:caveats|reservations)|(?:we|they|organi[sz]ers?)\s+(?:may|might|could)|(?:we|they)\s+hope|to\s+be\s+(?:reviewed|reconsidered|checked|verified)|interim|conditional|in\s+all\s+likelihood|uncertain\w*|unverified|presumed|pencill?ed|aspirational|if\s+(?:all|funding|the|everything|things|there)|(?:we|I)\s+(?:hope|think|believe|understand)"
+           r"|provided\s+(?:that|the)|at\s+the\s+time\s+of\s+writing|rumou?rs?|with\s+luck|used\s+to\s+be|supposed")
+# A date that was given up, or replaced by one the text does not state.
+_GIVEN_UP = (r"cancel\w*|withdrawn|postponed|suspended|abandoned|superseded|no\s+longer|(?:has|have|had|was|were|been|is|now)\s+(?:been\s+)?(?:moved|extended|changed|revised|pushed\s+back|brought\s+forward)")
+_AFTER_DATE = re.compile(r"\b(?:" + _UNSURE + r"|" + _GIVEN_UP + r")\b", re.I)
+# "The deadline is thought to be ...", "was wrongly given as ...", "had been ..."
+_LINK = re.compile(r"\b(?:to\s+be|as|been(?!\s+(?:extended|moved|set|changed|fixed|confirmed|brought|pushed)\b)|wrongly|mistakenly)\b", re.I)
+# Wording between "deadline" and its date, or earlier in the same clause.
+_BEFORE_DATE = re.compile(r"\b(?:" + _UNSURE + r"|should\s+be|would(?!\s+(?:like|you))|last\s+year|previously|formerly|originally|considering\s+an?|aim(?:s|ing)?|talks?\s+of|thought|said|website\s+gives)\b", re.I)
+_NEXT = re.compile(r"\b(?:" + _UNSURE + r"|" + _GIVEN_UP + r"|(?:will|to)\s+(?:be\s+)?(?:announced|confirmed|published|follow)|(?:will|shall)\s+(?:confirm|announce)|(?:not|un)\s?sure|check\s+(?:back|again|the\s+(?:date|deadline))|expected(?=\W*$))\b", re.I)
 _DOUBT = re.compile(
     r"\b(?:" + _UNSETTLED + r"|not|never|may\s+be|might|could|likely|expected|estimated|anticipated|proposed|planned|approx(?:imately|imate)?|roughly|circa|unclear|unknown)\b"
     r"|n't\b|\b(?:about|around|near|c\.)\s*$|\?", re.I)
@@ -96,15 +111,24 @@ _DOUBT_AFTER = re.compile(
 _DOUBT_NEXT = re.compile(r"(?:\s{0,3}(?:(?:is|was)\s+)?(?:(?:the|a|an|our)\s+)?(?:\w+\s+){0,2}(?:deadline|closing\s+date)\b)?\s{0,3}(?:\?|[(\[,:–—-]{0,2}\s{0,3}(?:estimated|estimate|expected|proposed|planned|likely|guess)\b)", re.I)
 _DOUBT_BEFORE = re.compile(
     r"\b(?:no|without|not\s+(?:a|the|yet))\s+(?:\w+\s+)?$"
+    r"|\b(?:suggested|target|aspirational|hoped-for|hoped|intended|projected|assumed|working|internal|notional|nominal|placeholder|hypothetical|theoretical|guessed|example|sample|last\s+year's)\s+(?:\w+\s+){0,2}$"
     r"|\b(?:" + _UNSETTLED + r"|expected|estimated|anticipated|approximate|likely|proposed|planned|previous|former|old)\s+(?:\w+\s+){0,2}$"
     r"|\b(?:perhaps|maybe|possibly|probably|presumably|we\s+(?:think|believe|expect|guess)|(?:not|un)\s?sure|(?:if|once|until)\s+(?:confirmed|approved))\b[^.;!?]*$", re.I)
 # "Dates are subject to change" elsewhere in the text casts doubt on the date found.
 # "A deadline extension is possible" does not.
 _DOUBT_ANYWHERE = re.compile(
     r"\b(?:dates?|deadlines?)\b(?!\s+extension)[^.;!?\n\d]{0,40}?\b(?!possibl|probabl)(?:" + _UNSETTLED + r"|" + _NOT_FINAL + r")\b", re.I)
+# "Provisional timetable." right before the sentence with the date.
+_DRAFT_HEADING = re.compile(
+    r"\b(?:provisional|tentative|indicative|draft|preliminary|proposed|estimated|approximate)\s+(?:\w+\s+)?(?:call|version|timeline|timetable|schedule|calendar|dates|deadlines)\b", re.I)
+# The sentence after the one with the date: "TBC.", "This may still move."
+_ABOUT_DATE = re.compile(r"\W{0,3}(?:(?:this|that|it|these|please\s+note|note|(?:the|all|exact|final|actual)\s+(?:\w+\s+)?(?:date|deadline|day|timetable|schedule)s?|dates?|deadlines?)\b)", re.I)
 # No list of doubtful words is complete. So a short remark that closes the sentence
 # after a date ("..., awaiting sign-off.") must start like something known to be harmless.
-_REMARK = re.compile(r"\s{0,3}(?:,|\(|\[|:|–|—|-)\s{0,3}([^.;!?()\[\]\n]{2,60})[)\]]?\s{0,3}(?:[.;!]|$)")
+_REMARK = re.compile(r"\s{0,3}(?:,|\(|\[|:|–|—|-)\s{0,3}([^.;!?()\[\]\n]{2,120})[)\]]?\s{0,3}(?:[.;!]|$)")
+# The same without punctuation: "15 January 2027 as things stand". A capital letter
+# usually starts the next label in a feed ("15 January 2027 Open to: students").
+_TAIL = re.compile(r"\s{1,3}(?=[a-z]|I\s)([^.;!?()\[\]\n]{2,120})(?:[.;!?(\[\n]|$)")
 _CLOCK = (r"(?:\d|a\.?m\b|p\.?m\b|(?:noon|midday|midnight|morning|evening|cob|eob|close\s+of\s+business|end\s+of\s+(?:the\s+)?day|gmt|utc|bst|cet|cest|est|edt|cst|pst|pdt|et|pt|ist|sast|cat|wat|eat|aoe"
           r"|anywhere\s+on\s+earth|(?:mon|tues|wednes|thurs|fri|satur|sun)day|local\s+time|brussels|\w+\s+time)\b)")
 _HARMLESS = re.compile(
@@ -113,15 +137,23 @@ _HARMLESS = re.compile(
     r"|no\s+(?:exceptions?|later|late|further|(?:deadline\s+)?extensions?)\b|(?:not|nor)\s+(?:later|after|extendable|negotiable)\b"
     r"|(?:late|results?|notifications?|applications?|submissions?|proposals?|apply|submit|open\s+to|online|via|through|rolling|read\s+more|except|deadline|closing\s+date|(?:round|stage|phase)\s+\w+\s+opens)\b"
     r"|and\s+(?:the|you|we|all|an?)\s+\w+\s+\w+"
-    r"|for\s+(?!now\b)|(?:with|after|when)\s+(?:results?|notifications?|interviews?|awards?|decisions?|which)\b)"
+    r"|for\s+(?!now\b)|(?:with|after|when)\s+(?:results?|notifications?|interviews?|awards?|decisions?|which|an?\s+(?:new|next))\b)"
     r"|.*(?:\.\.\.|…)", re.I)
+# Without punctuation the sentence itself may go on: "15 January 2027 and will not be extended".
+_GOES_ON = re.compile(r"(?:and|or\s+(?:you|your|they|it)|to|for|if\s+(?:you|your|they|applying|applicants?)|will\s+(?:not\s+)?be|is|was|in|on\s+(?:the|this|our)|with|using|via|through|appeared\s+first\s+on|deadline|application|submission)\b", re.I)
 # "No extensions are possible" settles the date; "possible" in it is not a doubt.
 _NO_EXTENSION = re.compile(r"\bno\s+(?:\w+\s+)?extensions?\b[^.;!?]*", re.I)
+# What a feed's own deadline field may hold besides the date.
+_FIELD = re.compile(
+    r"(?:[\s,:;()/.+T-]|\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?|\d{1,4}|[ap]\.?m\b|(?:mon|tue|wed|thu|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day|noon|midday|midnight|utc|gmt|bst|cet|cest|est|edt|cst|cdt|mst|mdt|pst|pdt|et|pt|aoe"
+    r"|anywhere\s+on\s+earth|(?:\w+\s+)?(?:local\s+)?time|deadline|closing\s+date|due|closes?|by|on|at|before|until|the|of|application|submission|final|extended)\b)*", re.I)
 _KIND = re.compile(
     r"\s{0,3}(?:is|was)\s+(?:the|our|a|an)\s+((?:[\w-]+\s+){0,3}?)(?:deadline|closing\s+date)\b", re.I)
+# "The hoped-for deadline": a lower-case word in front of "deadline" must be a known kind.
+_MODIFIER = re.compile(r"\b(?:[Tt]he|[Oo]ur|[Aa]n?)\s+(?:next\s+|new\s+)?([a-z][\w-]*\s+)$")
 _KNOWN_KIND = re.compile(
-    r"(?:(?:application|submission|proposal|abstract|paper|nomination|entry|registration|full|first|next|last|new|final|firm|hard|strict|official|absolute|extended|confirmed|general|online|cfp|grant|funding|call|only)\s+)*", re.I)
-_NO_LIMIT = re.compile(r"\b(?:not\s+(?:\w+\s+){0,3}|(?:may|might|could|expected\s+to|likely\s+to|probably|possibly|perhaps|tentatively|provisionally)\s+)$", re.I)
+    r"(?:(?:application|admissions?|submission|proposal|abstract|paper|nomination|entry|registration|full|first|next|last|new|final|firm|hard|strict|official|absolute|extended|confirmed|general|online|cfp|grant|funding|call|only|fellowship|scholarship|award|prize|programme|program|competition|conference|workshop|upload|priority|early|second|third|original|annual|regular|standard|main|stated|published|internship|project|programmes|phd|studentship)\s+)*", re.I)
+_NO_LIMIT = re.compile(r"\b(?:not\s+(?:\w+\s+){0,3}|(?:may|might|could|should|would|due\s+to|were\s+to|was\s+to|expected\s+to|likely\s+to|probably|possibly|perhaps|tentatively|provisionally)\s+)$", re.I)
 # "15 January 2027 deadline", but not "Posted 1 May 2027 Deadline: 1 June 2027"
 _DATE_FIRST = re.compile(
     r"\s{0,3}(?:(?:application|submission|proposal|abstract|paper|nomination|entry|final|cfp)\s+){0,2}(?:deadline|closing\s+date)\b(?!\s{0,3}[:–—-])", re.I)
@@ -175,6 +207,7 @@ def parse_date(value) -> Optional[date]:
     """Read a complete, unhedged date from a feed's own deadline field, or return None."""
     text = str(value or "").strip()[:200]
     found = _dates(text)
+    if len(found) == 1 and not _FIELD.fullmatch(text[:found[0].start] + " " + text[found[0].end:]): return None
     if len(found) != 1 or _DOUBT.search(text) or _DOUBT_AFTER.search(text) or _DOUBT_NEXT.match(text, found[0].end): return None
     return found[0].value
 
@@ -199,18 +232,33 @@ def _limits(sentence: str):
 
 def _doubtful(sentence: str, item: _Date, marks) -> bool:
     """True when the wording around a deadline date denies it or hedges it."""
-    after = _DATE.split(sentence[item.end:item.end+100], maxsplit=1)[0].split(";")[0]
+    after = _DATE.split(sentence[item.end:item.end+250], maxsplit=1)[0].split(";")[0]
     after = _NO_EXTENSION.sub("", after)
-    if _DOUBT_NEXT.match(after) or _DOUBT_AFTER.search(after): return True
+    if _DOUBT_NEXT.match(after) or _DOUBT_AFTER.search(after) or _AFTER_DATE.search(after) or re.match(r"\W{0,5}\?", after): return True
     kind = _KIND.match(sentence, item.end)
     if kind and not _KNOWN_KIND.fullmatch(kind[1]): return True
-    remark = _REMARK.match(sentence, kind.end() if kind else item.end)
+    rest = kind.end() if kind else item.end
+    remark = _REMARK.match(sentence, rest)
     if remark and not _HARMLESS.match(remark[1]): return True
+    tail = _TAIL.match(sentence, rest)
+    if tail and not (_HARMLESS.match(tail[1]) or _GOES_ON.match(tail[1])): return True
     left = [m for m in marks if m[1] and m[0] <= item.start]
     if not left: return bool(_DOUBT.search(sentence[max(0, item.start-60):item.start]))
     end, _, kind, start = left[-1]
     before = sentence[max(0, start-60):start]
+    clause = re.split(r"[.;:!?|\n]", _DATE.split(sentence[max(0, start-120):start])[-1])[-1]
+    if _BEFORE_DATE.search(clause) or _BEFORE_DATE.search(sentence[end:item.start]) or (kind == "cue" and _LINK.search(sentence[end:item.start])): return True
+    modifier = _MODIFIER.search(clause)
+    if kind == "cue" and modifier and not _KNOWN_KIND.fullmatch(modifier[1]): return True
     return bool(_DOUBT.search(sentence[end:item.start]) or _DOUBT_BEFORE.search(before) or (kind == "limit" and _NO_LIMIT.search(before)))
+
+
+def _next_doubts(sentence: str) -> bool:
+    """True for "TBC." or "This may still move." right after the sentence with the date."""
+    if re.search(r"\bextensions?\b", sentence, re.I): return False   # the date itself stands
+    words = len(sentence.split())
+    about_date = _ABOUT_DATE.match(sentence) or words <= 5 or (words <= 12 and re.search(r"\b(?:date|deadline)s?\b", sentence, re.I))
+    return bool(about_date and _NEXT.search(sentence[:200]))
 
 
 def _in_sentence(sentence: str) -> List[_Date]:
@@ -271,9 +319,12 @@ def find_deadline(text: str) -> Optional[Deadline]:
     """Return the deadline stated in ``text``, an uncertain result, or None."""
     text = str(text or "")[:MAX_TEXT]
     values = set(); incomplete = False; snippet = ""
-    for sentence in _sentences(text):
+    sentences = list(_sentences(text))
+    for n, sentence in enumerate(sentences):
         hits = _in_sentence(sentence)
         if not hits: continue
+        if n+1 < len(sentences) and _next_doubts(sentences[n+1]): incomplete = True
+        if n and _DRAFT_HEADING.search(sentences[n-1][-120:]): incomplete = True
         if not snippet: snippet = _snippet(sentence, hits)
         for hit in hits:
             if hit.value is None: incomplete = True
