@@ -104,6 +104,11 @@ class StorageCliTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d); self.dated_scan(root,'2027-01-10',[self.grant,self.other]); self.assertIn('Research grant',self.digest(root,'2027-01-15')); self.assertNotIn('Research grant',self.digest(root,'2027-01-16'))
    self.assertNotIn('Research grant',self.dated_scan(root,'2027-02-10',[self.other]))
+ def test_entry_stored_before_the_option_was_on_expires_too(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); self.dated_scan(root,'2027-01-10',[self.grant],hide_past_deadlines=False)
+   with Store(str(root/'db.sqlite')) as s: s.upsert(ScoredOpportunity(OpportunityItem('Research call','https://example.org/c',source_id='another',deadline='2027-01-15'),9,{},[])); s.conn.execute("UPDATE items SET deadline='Fri, 15 Jan 2027 23:59:00 +0000' WHERE source_id='f'"); s.conn.commit()
+   out=self.dated_scan(root,'2027-02-10',[self.other]); self.assertNotIn('Research grant',out); self.assertIn('Research call',out)
  def test_expired_entry_stays_when_not_asked_to_hide(self):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d); self.dated_scan(root,'2027-01-10',[self.grant],hide_past_deadlines=False); out=self.dated_scan(root,'2027-02-10',[self.grant],hide_past_deadlines=False)

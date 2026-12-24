@@ -4,6 +4,7 @@ import json, sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Iterable, List, Optional
+from .deadlines import UNCERTAIN, parse_date
 from .models import OpportunityItem, ScoredOpportunity
 
 class Store:
@@ -40,6 +41,13 @@ class Store:
         for row in rows:
             if self.conn.execute("SELECT 1 FROM items WHERE url=?",(row.item.canonical_url(),)).fetchone(): self._upsert(row); n+=1
         self.conn.commit(); return n
+    def hide_when_past(self, source_ids: Iterable[str]) -> None:
+        """Let entries of these sources that were stored without an expiry date expire as well."""
+        wanted=set(source_ids)
+        for r in self.conn.execute("SELECT id,source_id,deadline,deadline_status FROM items WHERE hide_after IS NULL AND deadline IS NOT NULL").fetchall():
+            day=parse_date(r["deadline"]) if r["source_id"] in wanted and r["deadline_status"] != UNCERTAIN else None
+            if day: self.conn.execute("UPDATE items SET hide_after=? WHERE id=?",(day.isoformat(),r["id"]))
+        self.conn.commit()
     def set_status(self, identifier: str, status: str):
         if status not in {"new","seen","dismissed","saved"}: raise ValueError("invalid status")
         self.conn.execute("UPDATE items SET status=? WHERE id=? OR url=?",(status,identifier,identifier)); self.conn.commit()

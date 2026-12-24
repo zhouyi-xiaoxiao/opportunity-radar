@@ -54,6 +54,7 @@ def cmd_scan(args, store, specs, profile):
             errors.append(f"{spec.name}: {exc}"); note(f"error {spec.id}: {type(exc).__name__}: {exc} ({spec.url})")
     # An entry kept earlier may have expired or be excluded now. It stays if any source still offers it.
     store.update_excluded(x for x in unwanted if x.item.canonical_url() not in wanted)
+    if profile.hide_past_deadlines: store.hide_when_past(x.id for x in specs)
     store.record_run(len(specs),new,len(errors)); _write(_report(store,errors,len(specs)),args)
     if errors: print(f"{len(errors)} of {len(specs)} sources failed; see \"Source errors\" in the report",file=sys.stderr)
     return 1 if errors else 0
